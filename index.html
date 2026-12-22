@@ -1,0 +1,1565 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Kasa Schedules</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #eef1f7;
+        --bg-grad: #dfe7f5;
+        --card: #ffffff;
+        --card-2: #f4f6fb;
+        --ink: #17233b;
+        --ink-2: #55637d;
+        --line: #d8dfea;
+        --accent: #b45309;
+        --accent-ink: #ffffff;
+        --accent-soft: #fdf0dd;
+        --on: #0e7c66;
+        --on-soft: #dcf2ec;
+        --off-soft: #e8ecf4;
+        --danger: #b3261e;
+        --danger-soft: #fbe9e7;
+        --warn-soft: #fdf0dd;
+        --shadow: 0 10px 30px rgba(23, 35, 59, 0.10);
+        --radius: 16px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1526;
+          --bg-grad: #16233f;
+          --card: #182540;
+          --card-2: #1e2d4d;
+          --ink: #eef2fa;
+          --ink-2: #a7b4cc;
+          --line: #2b3c5f;
+          --accent: #f0a13c;
+          --accent-ink: #241503;
+          --accent-soft: #3a2a12;
+          --on: #3ec9a7;
+          --on-soft: #123a31;
+          --off-soft: #243354;
+          --danger: #ff8a80;
+          --danger-soft: #40201e;
+          --warn-soft: #3a2a12;
+          --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        background: linear-gradient(180deg, var(--bg-grad), var(--bg) 340px);
+        background-color: var(--bg);
+        color: var(--ink);
+        line-height: 1.45;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, select, input { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      button:disabled { cursor: default; opacity: 0.55; }
+      :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+      .wrap { max-width: 880px; margin: 0 auto; padding: 20px 16px 40px; }
+      [hidden] { display: none !important; }
+
+      /* ---------- login ---------- */
+      .login-card {
+        max-width: 460px; margin: 6vh auto 0; background: var(--card);
+        border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow);
+        padding: 28px 26px 24px;
+      }
+      .sun-arc { display: block; margin: 0 auto 6px; }
+      .login-card h1 { font-size: 1.55rem; margin: 4px 0 6px; text-align: center; letter-spacing: -0.01em; }
+      .login-sub { color: var(--ink-2); text-align: center; margin: 0 0 20px; font-size: 0.98rem; }
+      .field { margin-bottom: 14px; }
+      .field label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
+      .field input[type="email"], .field input[type="password"], .field input[type="text"],
+      .field input[type="time"], .field input[type="date"], .field input[type="number"], .field select {
+        width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 12px;
+        border: 1px solid var(--line); background: var(--card-2); font-size: 1rem;
+      }
+      .remember { display: flex; gap: 10px; align-items: flex-start; padding: 6px 2px 2px; cursor: pointer; }
+      .remember input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
+      .remember .r-title { font-weight: 600; }
+      .remember .r-sub { color: var(--ink-2); font-size: 0.88rem; display: block; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        min-height: 44px; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--line);
+        background: var(--card); font-weight: 600; font-size: 0.95rem; text-decoration: none;
+      }
+      .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .btn-block { width: 100%; min-height: 52px; font-size: 1.05rem; margin-top: 14px; }
+      .btn-quiet { border-color: transparent; background: transparent; color: var(--ink-2); }
+      .btn-danger { color: var(--danger); border-color: var(--danger); background: var(--danger-soft); }
+      .btn-small { min-height: 40px; padding: 7px 14px; font-size: 0.9rem; }
+      .notice {
+        border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-size: 0.94rem;
+        background: var(--warn-soft); border: 1px solid var(--line);
+      }
+      .notice.error { background: var(--danger-soft); }
+      .notice p { margin: 0 0 8px; }
+      .notice p:last-child { margin-bottom: 0; }
+      .login-help { margin-top: 18px; color: var(--ink-2); font-size: 0.9rem; }
+      .login-help summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-weight: 600; color: var(--ink); }
+      .login-help p { margin: 6px 0; }
+      .privacy-line { color: var(--ink-2); font-size: 0.88rem; margin: 16px 0 0; text-align: center; }
+
+      /* ---------- app header ---------- */
+      .app-head { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 4px 0 6px; }
+      .app-head .who { min-width: 0; flex: 1 1 220px; }
+      .app-head h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.01em; }
+      .app-head .sub { color: var(--ink-2); font-size: 0.92rem; margin-top: 2px; overflow-wrap: anywhere; }
+      .head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0 4px; }
+      .toolbar .search {
+        flex: 1 1 200px; min-height: 44px; padding: 9px 14px; border-radius: 999px;
+        border: 1px solid var(--line); background: var(--card); font-size: 1rem;
+      }
+      .hint-line { color: var(--ink-2); font-size: 0.92rem; margin: 10px 2px 0; }
+
+      /* ---------- device cards ---------- */
+      .device {
+        background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+        box-shadow: var(--shadow); margin-top: 16px; overflow: hidden;
+      }
+      .device-head {
+        width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+        background: none; border: 0; padding: 16px 18px; min-height: 64px;
+      }
+      .device-head .names { flex: 1; min-width: 0; }
+      .device-head .alias { font-weight: 700; font-size: 1.08rem; overflow-wrap: anywhere; }
+      .device-head .meta { color: var(--ink-2); font-size: 0.88rem; margin-top: 1px; }
+      .chev { flex: none; color: var(--ink-2); transition: transform 0.15s ease; }
+      .device.collapsed .chev { transform: rotate(-90deg); }
+      .chip {
+        flex: none; font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+        background: var(--off-soft); color: var(--ink-2); white-space: nowrap;
+      }
+      .chip.on { background: var(--on-soft); color: var(--on); }
+      .chip.offline { background: var(--danger-soft); color: var(--danger); }
+      .device-body { border-top: 1px solid var(--line); padding: 6px 18px 16px; }
+      .device.collapsed .device-body { display: none; }
+      .outlet + .outlet { border-top: 1px dashed var(--line); margin-top: 14px; padding-top: 6px; }
+      .outlet-head { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; }
+      .outlet-head .o-name { font-weight: 700; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+      .week-strip { display: flex; gap: 4px; margin: 10px 0 4px; }
+      .week-strip .day {
+        flex: 1; text-align: center; border-radius: 9px; padding: 5px 0 4px;
+        background: var(--card-2); color: var(--ink-2); font-size: 0.78rem; font-weight: 600;
+      }
+      .week-strip .day .dots { display: block; height: 14px; line-height: 14px; color: var(--accent); font-size: 0.72rem; letter-spacing: 1px; }
+      .week-strip .day.today { outline: 2px solid var(--accent); outline-offset: -2px; color: var(--ink); }
+
+      .paused-banner {
+        display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
+        background: var(--warn-soft); border: 1px solid var(--line); border-radius: 12px;
+        padding: 10px 14px; margin: 12px 0 4px; font-size: 0.94rem;
+      }
+      .paused-banner span { flex: 1 1 200px; }
+
+      .rules { list-style: none; margin: 6px 0 0; padding: 0; }
+      .rule {
+        display: flex; gap: 12px; align-items: flex-start; padding: 13px 2px;
+        border-bottom: 1px solid var(--line);
+      }
+      .rule:last-child { border-bottom: 0; }
+      .rule .r-main { flex: 1; min-width: 0; }
+      .rule .r-line { font-size: 1.02rem; }
+      .rule .r-line strong { font-weight: 700; }
+      .rule .r-sub { color: var(--ink-2); font-size: 0.9rem; margin-top: 2px; }
+      .rule.disabled .r-line, .rule.disabled .r-sub { color: var(--ink-2); }
+      .rule .r-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+      .sun-tag {
+        display: inline-block; font-size: 0.76rem; font-weight: 700; padding: 2px 8px;
+        border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+        vertical-align: 2px; margin-left: 6px; white-space: nowrap;
+      }
+      .empty-note { color: var(--ink-2); padding: 14px 2px 6px; margin: 0; }
+      .error-note { color: var(--danger); padding: 12px 2px 4px; margin: 0; }
+      .target-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+      /* switch */
+      .switch {
+        flex: none; width: 52px; height: 32px; border-radius: 999px; border: 1px solid var(--line);
+        background: var(--off-soft); position: relative; padding: 0; margin-top: 2px;
+      }
+      .switch::after {
+        content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px;
+        border-radius: 50%; background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+        transition: transform 0.15s ease;
+      }
+      .switch[aria-checked="true"] { background: var(--on); border-color: var(--on); }
+      .switch[aria-checked="true"]::after { transform: translateX(20px); }
+
+      .spinner {
+        display: inline-block; width: 18px; height: 18px; border-radius: 50%; flex: none;
+        border: 3px solid var(--line); border-top-color: var(--accent);
+        animation: spin 0.8s linear infinite; vertical-align: -4px;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .spinner { animation-duration: 2.4s; }
+        .chev, .switch::after { transition: none; }
+      }
+      .loading-line { color: var(--ink-2); padding: 16px 2px; display: flex; gap: 10px; align-items: center; }
+
+      .footer-note { color: var(--ink-2); font-size: 0.88rem; margin: 28px 2px 0; }
+      .footer-note p { margin: 6px 0; }
+
+      /* ---------- modal sheet ---------- */
+      .overlay {
+        position: fixed; inset: 0; background: rgba(8, 14, 28, 0.55); z-index: 40;
+        display: flex; align-items: flex-end; justify-content: center;
+      }
+      @media (min-width: 640px) { .overlay { align-items: center; padding: 20px; } }
+      .sheet {
+        background: var(--card); width: 100%; max-width: 560px; max-height: 92dvh; overflow-y: auto;
+        border-radius: 22px 22px 0 0; padding: 22px 22px calc(22px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        box-shadow: var(--shadow);
+      }
+      @media (min-width: 640px) { .sheet { border-radius: 22px; padding-bottom: 22px; } }
+      .sheet h2 { margin: 0 0 4px; font-size: 1.3rem; }
+      .sheet .sheet-sub { color: var(--ink-2); margin: 0 0 18px; }
+      .seg { display: flex; background: var(--card-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px; gap: 4px; }
+      .seg button {
+        flex: 1; min-height: 42px; border: 0; border-radius: 999px; background: transparent;
+        font-weight: 600; color: var(--ink-2); padding: 8px 6px; font-size: 0.95rem;
+      }
+      .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 5px rgba(0,0,0,0.16); }
+      .seg-label { display: block; font-weight: 600; font-size: 0.9rem; margin: 16px 0 7px; }
+      .offset-row { display: flex; gap: 10px; align-items: stretch; }
+      .offset-row .mins { flex: 0 0 118px; }
+      .offset-row .mins input {
+        width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 12px; text-align: center;
+        border: 1px solid var(--line); background: var(--card-2); font-size: 1.05rem;
+      }
+      .offset-row .seg { flex: 1; }
+      .offset-help { color: var(--ink-2); font-size: 0.88rem; margin: 7px 2px 0; }
+      .days-row { display: flex; gap: 5px; }
+      .days-row button {
+        flex: 1; min-height: 46px; border-radius: 12px; border: 1px solid var(--line);
+        background: var(--card-2); font-weight: 700; color: var(--ink-2); padding: 6px 0; font-size: 0.9rem;
+      }
+      .days-row button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .switch-row { display: flex; align-items: center; gap: 12px; margin: 18px 0 0; }
+      .switch-row .s-text { flex: 1; }
+      .switch-row .s-title { font-weight: 600; }
+      .switch-row .s-sub { color: var(--ink-2); font-size: 0.88rem; }
+      .sheet-actions { display: flex; gap: 10px; margin-top: 24px; }
+      .sheet-actions .btn { flex: 1; min-height: 52px; font-size: 1rem; }
+      .form-error { color: var(--danger); margin: 14px 0 0; font-weight: 600; }
+      .preview-line {
+        background: var(--card-2); border: 1px solid var(--line); border-radius: 12px;
+        padding: 12px 14px; margin-top: 20px; font-size: 1rem;
+      }
+      .preview-line .p-label { color: var(--ink-2); font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; display: block; margin-bottom: 3px; }
+
+      .toast {
+        position: fixed; left: 50%; transform: translateX(-50%);
+        bottom: calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        background: var(--ink); color: var(--bg); padding: 12px 20px; border-radius: 999px;
+        font-weight: 600; z-index: 60; box-shadow: var(--shadow); max-width: calc(100vw - 32px);
+        text-align: center;
+      }
+      @media (prefers-color-scheme: dark) { .toast { background: #eef2fa; color: #17233b; } }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <!-- ============ LOGIN ============ -->
+      <section id="login-view" hidden>
+        <div class="login-card">
+          <svg class="sun-arc" width="150" height="74" viewBox="0 0 150 74" aria-hidden="true">
+            <path d="M8 68 A 67 67 0 0 1 142 68" fill="none" stroke="var(--line)" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
+            <circle cx="112" cy="30" r="13" fill="var(--accent)"/>
+            <g stroke="var(--accent)" stroke-width="3" stroke-linecap="round">
+              <line x1="112" y1="8" x2="112" y2="13"/><line x1="112" y1="47" x2="112" y2="52"/>
+              <line x1="90" y1="30" x2="95" y2="30"/><line x1="129" y1="30" x2="134" y2="30"/>
+              <line x1="97" y1="15" x2="100" y2="18"/><line x1="124" y1="42" x2="127" y2="45"/>
+              <line x1="127" y1="15" x2="124" y2="18"/><line x1="100" y1="42" x2="97" y2="45"/>
+            </g>
+            <line x1="2" y1="68" x2="148" y2="68" stroke="var(--ink-2)" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <h1>Your Kasa schedules, plainly</h1>
+          <p class="login-sub">Sign in with the same TP-Link account you use in the Kasa app. Each person signs in with their own account and sees only their own devices — nothing to download.</p>
+
+          <div id="login-notice" class="notice" hidden></div>
+
+          <form id="login-form" autocomplete="on">
+            <div class="field">
+              <label for="email">TP-Link email</label>
+              <input id="email" name="email" type="email" autocomplete="username" inputmode="email" required />
+            </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" required />
+            </div>
+            <label class="remember" for="remember">
+              <input id="remember" type="checkbox" checked />
+              <span>
+                <span class="r-title">Keep me signed in on this device</span>
+                <span class="r-sub">Handy on your own phone. Only a sign-in token is stored here — never your password. Sign out any time to clear it.</span>
+              </span>
+            </label>
+            <button id="login-btn" class="btn btn-primary btn-block" type="submit">Sign in</button>
+          </form>
+
+          <p class="privacy-line">Your password goes only to TP-Link, the same as in the Kasa app.</p>
+
+          <details class="login-help">
+            <summary>Sign-in not working?</summary>
+            <p><strong>Two-step verification:</strong> if your TP-Link account asks for an emailed code when you sign in, this page can't complete that step and TP-Link will reject the sign-in. You'd need to turn two-step verification off in the Kasa app (Me → Settings) to use this page — weigh that against the extra security it gives your account.</p>
+            <p><strong>Forgot your password?</strong> Reset it in the Kasa app, then come back here.</p>
+            <p><strong>Newer Tapo or Matter devices</strong> may not appear or may not accept schedules this way. Classic Kasa plugs, switches, bulbs, and power strips work best.</p>
+          </details>
+        </div>
+        <div class="footer-note" style="max-width:460px;margin-left:auto;margin-right:auto;text-align:center;">
+          <p>Unofficial — not affiliated with TP-Link. Schedules live on your devices and keep running when this page is closed.</p>
+        </div>
+      </section>
+
+      <!-- ============ APP ============ -->
+      <section id="app-view" hidden>
+        <div class="app-head">
+          <div class="who">
+            <h1>Devices &amp; schedules</h1>
+            <div class="sub" id="account-line"></div>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-small" id="refresh-btn" type="button">Refresh</button>
+            <button class="btn btn-small" id="signout-btn" type="button">Sign out</button>
+          </div>
+        </div>
+
+        <div class="toolbar" id="toolbar" hidden>
+          <input class="search" id="search" type="search" placeholder="Find a device…" aria-label="Find a device" />
+          <button class="btn btn-small" id="collapse-btn" type="button">Collapse all</button>
+        </div>
+
+        <div id="app-notice"></div>
+        <div id="device-list"></div>
+
+        <div class="footer-note">
+          <p><strong>Sunrise &amp; sunset</strong> follow the location set in the Kasa app (Me → Settings → Location and Time), and the device adjusts them itself as the seasons change.</p>
+          <p>Unofficial — not affiliated with TP-Link. Schedules are stored on your devices and keep running when this page is closed. If TP-Link changes its cloud service, this page may stop working until it's updated.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============ SCHEDULE FORM ============ -->
+    <div class="overlay" id="form-overlay" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="form-title">
+        <h2 id="form-title">Add a schedule</h2>
+        <p class="sheet-sub" id="form-sub"></p>
+
+        <span class="seg-label" id="lbl-action">What should happen?</span>
+        <div class="seg" id="seg-action" role="group" aria-labelledby="lbl-action">
+          <button type="button" data-val="1">Turn on</button>
+          <button type="button" data-val="0">Turn off</button>
+        </div>
+
+        <span class="seg-label" id="lbl-when">When?</span>
+        <div class="seg" id="seg-when" role="group" aria-labelledby="lbl-when">
+          <button type="button" data-val="0">Clock time</button>
+          <button type="button" data-val="1">Sunrise</button>
+          <button type="button" data-val="2">Sunset</button>
+        </div>
+
+        <div class="field" id="start-time-field" style="margin-top:14px;">
+          <label for="start-time">Time</label>
+          <input id="start-time" type="time" value="19:00" />
+        </div>
+        <div id="start-offset-field" hidden>
+          <span class="seg-label" id="lbl-start-offset">How far from <span class="sun-word">sunset</span>?</span>
+          <div class="offset-row">
+            <div class="mins"><input id="start-offset-mins" type="number" min="0" max="359" step="1" value="0" inputmode="numeric" aria-label="Offset minutes" /></div>
+            <div class="seg" id="seg-start-offset-dir" role="group" aria-label="Before or after">
+              <button type="button" data-val="-1">min before</button>
+              <button type="button" data-val="1">min after</button>
+            </div>
+          </div>
+          <p class="offset-help">0 means exactly at <span class="sun-word">sunset</span>. The device shifts this every day as <span class="sun-word">sunset</span> moves.</p>
+        </div>
+
+        <div class="field" style="margin-top:18px;">
+          <label for="repeat-select">Repeat</label>
+          <select id="repeat-select">
+            <option value="daily">Every day</option>
+            <option value="weekdays">Weekdays (Mon–Fri)</option>
+            <option value="weekends">Weekends (Sat–Sun)</option>
+            <option value="custom">Certain days…</option>
+            <option value="once">Once, on a date</option>
+          </select>
+        </div>
+        <div class="days-row" id="days-row" role="group" aria-label="Days of the week"></div>
+        <div class="field" id="once-field" style="margin-top:14px;" hidden>
+          <label for="once-date">Date</label>
+          <input id="once-date" type="date" />
+        </div>
+
+        <div class="switch-row">
+          <div class="s-text">
+            <div class="s-title">Add an end action</div>
+            <div class="s-sub">For example: on at sunset, then off at 11:00 PM — in one schedule.</div>
+          </div>
+          <button class="switch" id="end-toggle" type="button" role="switch" aria-checked="false" aria-label="Add an end action"></button>
+        </div>
+
+        <div id="end-fields" hidden>
+          <span class="seg-label" id="lbl-end-action">Then…</span>
+          <div class="seg" id="seg-end-action" role="group" aria-labelledby="lbl-end-action">
+            <button type="button" data-val="1">Turn on</button>
+            <button type="button" data-val="0">Turn off</button>
+          </div>
+          <span class="seg-label" id="lbl-end-when">At…</span>
+          <div class="seg" id="seg-end-when" role="group" aria-labelledby="lbl-end-when">
+            <button type="button" data-val="0">Clock time</button>
+            <button type="button" data-val="1">Sunrise</button>
+            <button type="button" data-val="2">Sunset</button>
+          </div>
+          <div class="field" id="end-time-field" style="margin-top:14px;">
+            <label for="end-time">Time</label>
+            <input id="end-time" type="time" value="23:00" />
+          </div>
+          <div id="end-offset-field" hidden>
+            <span class="seg-label">How far from <span class="end-sun-word">sunrise</span>?</span>
+            <div class="offset-row">
+              <div class="mins"><input id="end-offset-mins" type="number" min="0" max="359" step="1" value="0" inputmode="numeric" aria-label="End offset minutes" /></div>
+              <div class="seg" id="seg-end-offset-dir" role="group" aria-label="Before or after">
+                <button type="button" data-val="-1">min before</button>
+                <button type="button" data-val="1">min after</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field" style="margin-top:18px;">
+          <label for="rule-name">Name (optional)</label>
+          <input id="rule-name" type="text" placeholder="e.g. Porch light evenings" maxlength="60" />
+        </div>
+
+        <div class="switch-row">
+          <div class="s-text">
+            <div class="s-title">Schedule is on</div>
+            <div class="s-sub">Turn off to keep the schedule but pause it.</div>
+          </div>
+          <button class="switch" id="enable-toggle" type="button" role="switch" aria-checked="true" aria-label="Schedule is on"></button>
+        </div>
+
+        <div class="preview-line" aria-live="polite">
+          <span class="p-label">This schedule</span>
+          <span id="preview-text"></span>
+        </div>
+
+        <p class="form-error" id="form-error" hidden></p>
+        <div class="sheet-actions">
+          <button class="btn" id="form-cancel" type="button">Cancel</button>
+          <button class="btn btn-primary" id="form-save" type="button">Add schedule</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ COPY ============ -->
+    <div class="overlay" id="copy-overlay" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="copy-title">
+        <h2 id="copy-title">Copy this schedule</h2>
+        <p class="sheet-sub" id="copy-sub"></p>
+        <div class="field">
+          <label for="copy-target">Copy to</label>
+          <select id="copy-target"></select>
+        </div>
+        <p class="form-error" id="copy-error" hidden></p>
+        <div class="sheet-actions">
+          <button class="btn" id="copy-cancel" type="button">Cancel</button>
+          <button class="btn btn-primary" id="copy-save" type="button">Copy schedule</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden aria-live="polite"></div>
+
+    <script>
+      "use strict";
+
+      var CLOUD = "https://wap.tplinkcloud.com";
+      var STORE_KEY = "kasa-schedules-session";
+      var DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      var DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      var STRIP_MODELS = ["HS300", "KP303", "KP400", "EP40", "HS107", "KP200", "EP40M", "KP401"];
+
+      var state = {
+        token: null,
+        email: "",
+        terminalUUID: null,
+        remember: true,
+        devices: [],          // raw deviceList entries
+        targets: {},          // key -> target (device or outlet)
+        targetOrder: [],      // keys in display order
+        collapsed: {},        // deviceId -> true
+        confirmDelete: null,  // "targetKey|ruleId"
+        search: "",
+        loadingDevices: false
+      };
+
+      /* ---------------- small helpers ---------------- */
+      function $(id) { return document.getElementById(id); }
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function uuid() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+          var r = (Math.random() * 16) | 0, v = c === "x" ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+      }
+      var toastTimer = null;
+      function toast(msg) {
+        var t = $("toast");
+        t.textContent = msg;
+        t.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { t.hidden = true; }, 3600);
+      }
+      function fmtClock(mins) {
+        mins = ((mins % 1440) + 1440) % 1440;
+        var h = Math.floor(mins / 60), m = mins % 60;
+        var ampm = h >= 12 ? "PM" : "AM";
+        var h12 = h % 12 === 0 ? 12 : h % 12;
+        return h12 + ":" + (m < 10 ? "0" : "") + m + " " + ampm;
+      }
+      function sunOffset(mins) {
+        // For sunrise/sunset rules, smin/emin hold the offset in minutes.
+        // Accept a wrapped value (e.g. 1410 meaning -30) from some firmware.
+        if (mins > 720) return mins - 1440;
+        return mins;
+      }
+      function triggerText(opt, mins) {
+        if (opt === 1 || opt === 2) {
+          var word = opt === 1 ? "sunrise" : "sunset";
+          var off = sunOffset(mins || 0);
+          if (!off) return "at " + word;
+          if (off < 0) return Math.abs(off) + " min before " + word;
+          return off + " min after " + word;
+        }
+        return "at " + fmtClock(mins || 0);
+      }
+      function actionText(act) {
+        if (act === 1) return "On";
+        if (act === 0) return "Off";
+        return "Set light";
+      }
+      function daysText(rule) {
+        if (!rule.repeat) {
+          if (rule.year && rule.month && rule.day) {
+            var d = new Date(rule.year, rule.month - 1, rule.day);
+            return "Once · " + d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+          }
+          return "Once";
+        }
+        var w = rule.wday || [];
+        var on = [];
+        for (var i = 0; i < 7; i++) if (w[i]) on.push(i);
+        if (on.length === 7) return "Every day";
+        if (on.length === 0) return "No days chosen";
+        var key = on.join(",");
+        if (key === "1,2,3,4,5") return "Weekdays";
+        if (key === "0,6") return "Weekends";
+        // list Mon-first for readability
+        var order = [1, 2, 3, 4, 5, 6, 0];
+        return order.filter(function (i) { return w[i]; }).map(function (i) { return DAY_SHORT[i]; }).join(" · ");
+      }
+      function ruleLine(rule) {
+        var line = actionText(rule.sact) + " " + triggerText(rule.stime_opt, rule.smin);
+        if (rule.etime_opt !== -1 && rule.etime_opt != null) {
+          line += ", then " + actionText(rule.eact).toLowerCase() + " " + triggerText(rule.etime_opt, rule.emin);
+        }
+        return line;
+      }
+      function isSunRule(rule) {
+        return rule.stime_opt === 1 || rule.stime_opt === 2 || rule.etime_opt === 1 || rule.etime_opt === 2;
+      }
+      function ruleSortKey(rule) {
+        var base = rule.stime_opt === 1 ? 360 + sunOffset(rule.smin || 0)
+          : rule.stime_opt === 2 ? 1080 + sunOffset(rule.smin || 0)
+          : (rule.smin || 0);
+        return base;
+      }
+
+      /* ---------------- TP-Link cloud ---------------- */
+      function ApiError(message, code) {
+        var e = new Error(message);
+        e.code = code;
+        return e;
+      }
+      function cloudErrorMessage(code, msg) {
+        switch (code) {
+          case -20601: return "TP-Link didn't accept that email and password. Check them and try again — and if your account uses two-step verification, this sign-in method can't complete it (see “Sign-in not working?” below).";
+          case -20677: return "Your account asks for a two-step verification code, and this page can't complete that step. See “Sign-in not working?” below for your options.";
+          case -20675: return "TP-Link has temporarily locked sign-ins for this account after too many attempts. Wait a while, then try again.";
+          case -20651: case -20655: return "Your saved sign-in has expired. Sign in again to continue.";
+          default: return (msg ? msg + " " : "") + "(TP-Link error " + code + ")";
+        }
+      }
+      function postJson(url, body, timeoutMs) {
+        var ctrl = ("AbortController" in window) ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 30000) : null;
+        return fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: ctrl ? ctrl.signal : undefined
+        }).then(function (res) {
+          if (timer) clearTimeout(timer);
+          return res.text().then(function (text) {
+            var data = null;
+            try { data = JSON.parse(text); } catch (e) { /* fall through */ }
+            if (!data) throw ApiError("TP-Link sent back something unexpected. Try again in a moment.", "bad-response");
+            return data;
+          });
+        }).catch(function (err) {
+          if (timer) clearTimeout(timer);
+          if (err && err.code) throw err;
+          if (err && err.name === "AbortError") throw ApiError("TP-Link took too long to answer. The device may be waking up — try again.", "timeout");
+          throw ApiError("Couldn't reach TP-Link. Check your internet connection and try again.", "network");
+        });
+      }
+      function checkCloud(data) {
+        var code = data.error_code;
+        if (code && code !== 0) throw ApiError(cloudErrorMessage(code, data.msg), code);
+        return data.result || {};
+      }
+      function deviceServerUrl(device) {
+        var url = device && device.appServerUrl;
+        if (url) {
+          try {
+            var u = new URL(url);
+            if (u.protocol === "https:" && (u.hostname === "tplinkcloud.com" || /\.tplinkcloud\.com$/.test(u.hostname))) {
+              return url.replace(/\/+$/, "");
+            }
+          } catch (e) { /* use default */ }
+        }
+        return CLOUD;
+      }
+      function passthrough(device, inner, timeoutMs) {
+        var url = deviceServerUrl(device) + "/?token=" + encodeURIComponent(state.token);
+        return postJson(url, {
+          method: "passthrough",
+          params: { deviceId: device.deviceId, requestData: JSON.stringify(inner) }
+        }, timeoutMs || 45000).then(function (data) {
+          var result = checkCloud(data);
+          var resp = result.responseData;
+          if (typeof resp === "string") {
+            try { resp = JSON.parse(resp); } catch (e) { resp = null; }
+          }
+          if (!resp || typeof resp !== "object") throw ApiError("The device sent back something unexpected.", "bad-device-response");
+          return resp;
+        });
+      }
+      function innerErr(resp, ns, cmd) {
+        var svc = resp && resp[ns];
+        if (!svc) return -1;
+        if (svc[cmd] && typeof svc[cmd].err_code === "number") return svc[cmd].err_code;
+        if (typeof svc.err_code === "number") return svc.err_code;
+        return 0;
+      }
+
+      /* ---------------- session storage ---------------- */
+      function saveSession() {
+        try {
+          if (state.remember && state.token) {
+            localStorage.setItem(STORE_KEY, JSON.stringify({
+              token: state.token, email: state.email, terminalUUID: state.terminalUUID
+            }));
+          } else {
+            localStorage.removeItem(STORE_KEY);
+          }
+        } catch (e) { /* storage unavailable (private mode) — session just won't persist */ }
+      }
+      function loadStored() {
+        try {
+          var raw = localStorage.getItem(STORE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+      }
+      function clearStored() {
+        try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+      }
+
+      /* ---------------- views ---------------- */
+      function showLogin(noticeHtml, isError) {
+        $("app-view").hidden = true;
+        $("login-view").hidden = false;
+        var n = $("login-notice");
+        if (noticeHtml) {
+          n.innerHTML = noticeHtml;
+          n.className = "notice" + (isError ? " error" : "");
+          n.hidden = false;
+        } else {
+          n.hidden = true;
+        }
+      }
+      function showApp() {
+        $("login-view").hidden = true;
+        $("app-view").hidden = false;
+        $("account-line").textContent = state.email ? "Signed in as " + state.email : "";
+      }
+
+      /* ---------------- devices & targets ---------------- */
+      function targetKey(deviceId, childId) { return deviceId + "|" + (childId || ""); }
+      function makeTarget(device, child) {
+        return {
+          key: targetKey(device.deviceId, child ? child.id : ""),
+          device: device,
+          childId: child ? child.id : null,
+          label: child ? (child.alias || "Outlet") : (device.alias || "Device"),
+          state: child ? child.state : null,
+          namespace: null,
+          rules: null,        // null = not loaded yet
+          overallEnable: 1,
+          loading: false,
+          error: null,
+          unsupported: false,
+          busy: false
+        };
+      }
+      function rebuildTargetOrder() {
+        state.targetOrder = [];
+        state.devices.forEach(function (device) {
+          Object.keys(state.targets).forEach(function (k) {
+            if (state.targets[k].device.deviceId === device.deviceId) state.targetOrder.push(k);
+          });
+        });
+      }
+      function targetsFor(deviceId) {
+        return state.targetOrder.map(function (k) { return state.targets[k]; })
+          .filter(function (t) { return t && t.device.deviceId === deviceId; });
+      }
+      function isOnline(device) { return device.status === 1; }
+
+      function fetchSysinfo(device) {
+        var namespaces = ["system", "smartlife.iot.common.system"];
+        var attempt = function (i) {
+          if (i >= namespaces.length) return Promise.resolve(null);
+          var inner = {};
+          inner[namespaces[i]] = { get_sysinfo: {} };
+          return passthrough(device, inner).then(function (resp) {
+            var info = resp[namespaces[i]] && resp[namespaces[i]].get_sysinfo;
+            if (info && innerErr(resp, namespaces[i], "get_sysinfo") === 0 &&
+                (info.alias || info.model || info.children || info.relay_state != null || info.light_state)) {
+              return info;
+            }
+            return attempt(i + 1);
+          }).catch(function () { return attempt(i + 1); });
+        };
+        return attempt(0);
+      }
+
+      function fetchRules(target) {
+        var namespaces = target.namespace
+          ? [target.namespace]
+          : ["schedule", "smartlife.iot.common.schedule"];
+        var lastErr = null;
+        var attempt = function (i) {
+          if (i >= namespaces.length) throw lastErr || ApiError("This device didn't answer schedule requests.", "unsupported");
+          var ns = namespaces[i];
+          var inner = {};
+          if (target.childId) inner.context = { child_ids: [target.childId] };
+          inner[ns] = { get_rules: {} };
+          return passthrough(target.device, inner).then(function (resp) {
+            var data = resp[ns] && resp[ns].get_rules;
+            if (data && Array.isArray(data.rule_list) && innerErr(resp, ns, "get_rules") === 0) {
+              target.namespace = ns;
+              target.rules = data.rule_list.slice().sort(function (a, b) { return ruleSortKey(a) - ruleSortKey(b); });
+              target.overallEnable = (typeof data.enable === "number") ? data.enable : 1;
+              target.error = null;
+              target.unsupported = false;
+              return;
+            }
+            lastErr = ApiError("Schedules aren't supported for this device here, or it didn't answer.", "unsupported");
+            return attempt(i + 1);
+          }).catch(function (err) {
+            if (err.code === -20651 || err.code === -20655) throw err;
+            lastErr = err;
+            return attempt(i + 1);
+          });
+        };
+        return attempt(0);
+      }
+
+      function loadTarget(target) {
+        if (!isOnline(target.device)) {
+          target.rules = null;
+          target.error = "This device is offline right now, so its schedules can't be read or changed. They'll still run on the device itself.";
+          renderList();
+          return Promise.resolve();
+        }
+        target.loading = true;
+        renderList();
+        return fetchRules(target).catch(function (err) {
+          if (err.code === -20651 || err.code === -20655) { sessionExpired(); throw err; }
+          target.rules = null;
+          target.unsupported = err.code === "unsupported";
+          target.error = target.unsupported
+            ? "Schedules couldn't be read from this device. It may be a type this page doesn't support yet (some cameras and newer Tapo/Matter devices)."
+            : err.message;
+        }).then(function () {
+          target.loading = false;
+          renderList();
+        });
+      }
+
+      function loadDevice(device) {
+        // Start with a whole-device placeholder, then split into outlets if it's a strip.
+        var placeholder = makeTarget(device, null);
+        state.targets[placeholder.key] = placeholder;
+        rebuildTargetOrder();
+        renderList();
+        if (!isOnline(device)) return loadTarget(placeholder);
+        return fetchSysinfo(device).then(function (info) {
+          var children = info && Array.isArray(info.children) ? info.children.filter(function (c) { return c && c.id; }) : [];
+          if (children.length) {
+            delete state.targets[placeholder.key];
+            children.forEach(function (child) {
+              var t = makeTarget(device, child);
+              state.targets[t.key] = t;
+            });
+            rebuildTargetOrder();
+            renderList();
+            return Promise.all(children.map(function (child) {
+              return loadTarget(state.targets[targetKey(device.deviceId, child.id)]);
+            }));
+          }
+          if (info) {
+            if (typeof info.relay_state === "number") placeholder.state = info.relay_state;
+            else if (info.light_state && typeof info.light_state.on_off === "number") placeholder.state = info.light_state.on_off;
+          }
+          return loadTarget(placeholder);
+        });
+      }
+
+      function loadDevices() {
+        state.loadingDevices = true;
+        $("app-notice").innerHTML = "";
+        $("device-list").innerHTML = '<p class="loading-line"><span class="spinner"></span> Loading your devices…</p>';
+        var url = CLOUD + "/?token=" + encodeURIComponent(state.token);
+        return postJson(url, { method: "getDeviceList" }).then(function (data) {
+          var result = checkCloud(data);
+          var list = Array.isArray(result.deviceList) ? result.deviceList : [];
+          list.sort(function (a, b) {
+            if (isOnline(a) !== isOnline(b)) return isOnline(a) ? -1 : 1;
+            return String(a.alias || "").localeCompare(String(b.alias || ""));
+          });
+          state.devices = list;
+          state.targets = {};
+          state.targetOrder = [];
+          state.loadingDevices = false;
+          $("toolbar").hidden = list.length < 4;
+          if (!list.length) {
+            $("device-list").innerHTML =
+              '<div class="device"><div class="device-body" style="border-top:0;">' +
+              '<p class="empty-note" style="padding-top:16px;">No devices on this TP-Link account yet. Add one in the Kasa app first, then come back and tap Refresh.</p>' +
+              "</div></div>";
+            return;
+          }
+          renderList();
+          // Load devices a few at a time so a big account doesn't stall.
+          var queue = list.slice();
+          var workers = [];
+          var next = function () {
+            var device = queue.shift();
+            if (!device) return Promise.resolve();
+            return loadDevice(device).catch(function () {}).then(next);
+          };
+          for (var i = 0; i < Math.min(4, queue.length); i++) workers.push(next());
+          return Promise.all(workers);
+        });
+      }
+
+      function sessionExpired() {
+        state.token = null;
+        try {
+          var stored = loadStored();
+          if (stored) {
+            delete stored.token;
+            localStorage.setItem(STORE_KEY, JSON.stringify(stored));
+          }
+        } catch (e) {}
+        $("password").value = "";
+        showLogin("<p>Your saved sign-in expired. Sign in again — your email is already filled in.</p>", false);
+      }
+
+      /* ---------------- rendering ---------------- */
+      function weekStripHtml(target) {
+        if (!target.rules || !target.rules.length) return "";
+        var counts = [0, 0, 0, 0, 0, 0, 0];
+        target.rules.forEach(function (r) {
+          if (!r.enable || !r.repeat || !r.wday) return;
+          for (var i = 0; i < 7; i++) if (r.wday[i]) counts[i]++;
+        });
+        var today = new Date().getDay();
+        var order = [1, 2, 3, 4, 5, 6, 0];
+        var html = '<div class="week-strip" aria-hidden="true">';
+        order.forEach(function (i) {
+          var dots = counts[i] ? new Array(Math.min(counts[i], 4) + 1).join("●") : "";
+          html += '<div class="day' + (i === today ? " today" : "") + '">' + DAY_SHORT[i] +
+                  '<span class="dots">' + dots + "</span></div>";
+        });
+        return html + "</div>";
+      }
+
+      function ruleHtml(target, rule) {
+        var confirmKey = target.key + "|" + rule.id;
+        var name = rule.name && rule.name !== "Schedule Rule" ? rule.name : "";
+        var html = '<li class="rule' + (rule.enable ? "" : " disabled") + '">';
+        html += '<div class="r-main">';
+        html += '<div class="r-line"><strong>' + esc(ruleLine(rule)) + "</strong>";
+        if (isSunRule(rule)) html += '<span class="sun-tag">follows the sun</span>';
+        html += "</div>";
+        html += '<div class="r-sub">' + esc(daysText(rule)) +
+                (rule.enable ? "" : " · Paused") +
+                (name ? " · " + esc(name) : "") + "</div>";
+        html += '<div class="r-actions">';
+        if (state.confirmDelete === confirmKey) {
+          html += '<button class="btn btn-small btn-danger" data-action="delete-confirm" data-target="' + esc(target.key) + '" data-rule="' + esc(rule.id) + '"' + (target.busy ? " disabled" : "") + ">Yes, delete it</button>";
+          html += '<button class="btn btn-small" data-action="delete-cancel">Keep it</button>';
+        } else {
+          html += '<button class="btn btn-small" data-action="edit" data-target="' + esc(target.key) + '" data-rule="' + esc(rule.id) + '">Edit</button>';
+          html += '<button class="btn btn-small" data-action="copy" data-target="' + esc(target.key) + '" data-rule="' + esc(rule.id) + '">Copy to…</button>';
+          html += '<button class="btn btn-small btn-quiet" data-action="delete" data-target="' + esc(target.key) + '" data-rule="' + esc(rule.id) + '">Delete</button>';
+        }
+        html += "</div></div>";
+        html += '<button class="switch" role="switch" aria-checked="' + (rule.enable ? "true" : "false") + '"' +
+                ' aria-label="' + esc((rule.enable ? "Pause: " : "Resume: ") + ruleLine(rule)) + '"' +
+                ' data-action="toggle" data-target="' + esc(target.key) + '" data-rule="' + esc(rule.id) + '"' +
+                (target.busy ? " disabled" : "") + "></button>";
+        html += "</li>";
+        return html;
+      }
+
+      function targetHtml(target, isOutlet) {
+        var html = isOutlet ? '<div class="outlet">' : "";
+        if (isOutlet) {
+          html += '<div class="outlet-head"><span class="o-name">' + esc(target.label) + "</span>";
+          if (target.state === 1) html += '<span class="chip on">On now</span>';
+          else if (target.state === 0) html += '<span class="chip">Off now</span>';
+          html += "</div>";
+        }
+        if (target.loading && !target.rules) {
+          html += '<p class="loading-line"><span class="spinner"></span> Reading schedules…</p>';
+        } else if (target.error) {
+          html += '<p class="error-note">' + esc(target.error) + "</p>";
+          if (isOnline(target.device)) {
+            html += '<div class="target-foot"><button class="btn btn-small" data-action="retry" data-target="' + esc(target.key) + '">Try again</button></div>';
+          }
+        } else if (target.rules) {
+          html += weekStripHtml(target);
+          if (target.overallEnable === 0 && target.rules.length) {
+            html += '<div class="paused-banner"><span><strong>All schedules are paused on this ' + (isOutlet ? "outlet" : "device") + ".</strong> They won't run until you resume them.</span>" +
+                    '<button class="btn btn-small btn-primary" data-action="overall" data-enable="1" data-target="' + esc(target.key) + '"' + (target.busy ? " disabled" : "") + ">Resume schedules</button></div>";
+          }
+          if (!target.rules.length) {
+            html += '<p class="empty-note">No schedules yet. Add one — for example, on at sunset and off at 11:00 PM.</p>';
+          } else {
+            html += '<ul class="rules">' + target.rules.map(function (r) { return ruleHtml(target, r); }).join("") + "</ul>";
+          }
+          html += '<div class="target-foot">';
+          html += '<button class="btn btn-small btn-primary" data-action="add" data-target="' + esc(target.key) + '">+ Add schedule</button>';
+          if (target.rules.length && target.overallEnable !== 0) {
+            html += '<button class="btn btn-small btn-quiet" data-action="overall" data-enable="0" data-target="' + esc(target.key) + '"' + (target.busy ? " disabled" : "") + ">Pause all schedules</button>";
+          }
+          html += "</div>";
+        }
+        if (isOutlet) html += "</div>";
+        return html;
+      }
+
+      function deviceSummary(device, targets) {
+        var parts = [];
+        if (device.deviceModel) parts.push(device.deviceModel);
+        if (!isOnline(device)) parts.push("Offline");
+        else if (targets.length > 1) parts.push(targets.length + " outlets");
+        var total = 0, known = true;
+        targets.forEach(function (t) {
+          if (t.rules) total += t.rules.length; else known = false;
+        });
+        if (known && isOnline(device)) {
+          parts.push(total === 0 ? "No schedules" : total + (total === 1 ? " schedule" : " schedules"));
+        }
+        return parts.join(" · ");
+      }
+
+      function renderList() {
+        if (!state.devices.length) return;
+        var q = state.search.trim().toLowerCase();
+        var html = "";
+        var shown = 0;
+        state.devices.forEach(function (device) {
+          var targets = targetsFor(device.deviceId);
+          var hay = (device.alias || "") + " " + (device.deviceModel || "") + " " +
+            targets.map(function (t) { return t.label; }).join(" ");
+          if (q && hay.toLowerCase().indexOf(q) === -1) return;
+          shown++;
+          var collapsed = !!state.collapsed[device.deviceId];
+          var single = targets.length === 1 ? targets[0] : null;
+          html += '<article class="device' + (collapsed ? " collapsed" : "") + '">';
+          html += '<button class="device-head" data-action="collapse" data-device="' + esc(device.deviceId) + '" aria-expanded="' + (!collapsed) + '">';
+          html += '<span class="names"><span class="alias">' + esc(device.alias || "Unnamed device") + "</span>" +
+                  '<span class="meta" style="display:block;">' + esc(deviceSummary(device, targets)) + "</span></span>";
+          if (!isOnline(device)) html += '<span class="chip offline">Offline</span>';
+          else if (single && single.state === 1) html += '<span class="chip on">On now</span>';
+          else if (single && single.state === 0) html += '<span class="chip">Off now</span>';
+          html += '<svg class="chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          html += "</button>";
+          html += '<div class="device-body">';
+          if (!targets.length) {
+            html += '<p class="loading-line"><span class="spinner"></span> Loading…</p>';
+          } else {
+            targets.forEach(function (t) { html += targetHtml(t, targets.length > 1); });
+          }
+          html += "</div></article>";
+        });
+        if (!shown) html = '<p class="hint-line">No devices match “' + esc(state.search) + '”.</p>';
+        $("device-list").innerHTML = html;
+        var online = state.devices.filter(isOnline).length;
+        $("account-line").textContent =
+          (state.email ? "Signed in as " + state.email + " · " : "") +
+          state.devices.length + (state.devices.length === 1 ? " device" : " devices") +
+          (online < state.devices.length ? " (" + online + " online)" : "");
+      }
+
+      /* ---------------- schedule writes ---------------- */
+      function sendRuleCommand(target, cmd, rule) {
+        var ns = target.namespace || "schedule";
+        var inner = {};
+        if (target.childId) inner.context = { child_ids: [target.childId] };
+        inner[ns] = {};
+        inner[ns][cmd] = rule;
+        if ((cmd === "add_rule" || cmd === "edit_rule") && rule.enable) {
+          inner[ns].set_overall_enable = { enable: 1 };
+        }
+        return passthrough(target.device, inner).then(function (resp) {
+          var err = innerErr(resp, ns, cmd);
+          if (err !== 0) {
+            throw ApiError("The device refused that change (error " + err + "). It may not support this kind of schedule.", err);
+          }
+          return resp;
+        });
+      }
+      function refreshTarget(target) {
+        target.busy = true;
+        renderList();
+        return fetchRules(target).catch(function (err) {
+          if (err.code === -20651 || err.code === -20655) sessionExpired();
+        }).then(function () {
+          target.busy = false;
+          renderList();
+        });
+      }
+      function mutate(target, promise, successMsg) {
+        target.busy = true;
+        renderList();
+        return promise.then(function () {
+          toast(successMsg);
+          return refreshTarget(target);
+        }).catch(function (err) {
+          target.busy = false;
+          renderList();
+          if (err.code === -20651 || err.code === -20655) sessionExpired();
+          else toast(err.message);
+          throw err;
+        });
+      }
+
+      /* ---------------- form ---------------- */
+      var form = {
+        targetKey: null,
+        ruleId: null,
+        original: null,
+        action: 1,
+        when: 2,
+        offsetDir: -1,
+        days: [1, 1, 1, 1, 1, 1, 1], // Sun..Sat
+        endOn: false,
+        endAction: 0,
+        endWhen: 0,
+        endOffsetDir: 1,
+        enabled: true
+      };
+
+      function setSeg(id, val) {
+        var seg = $(id);
+        Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+          b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-val")) === val));
+        });
+      }
+      function buildDaysRow() {
+        var order = [1, 2, 3, 4, 5, 6, 0];
+        $("days-row").innerHTML = order.map(function (i) {
+          return '<button type="button" data-day="' + i + '" aria-pressed="' + (form.days[i] ? "true" : "false") +
+                 '" aria-label="' + DAY_NAMES[i] + '">' + DAY_SHORT[i] + "</button>";
+        }).join("");
+      }
+      function syncFormVisibility() {
+        $("start-time-field").hidden = form.when !== 0;
+        $("start-offset-field").hidden = form.when === 0;
+        $("end-fields").hidden = !form.endOn;
+        $("end-time-field").hidden = form.endWhen !== 0;
+        $("end-offset-field").hidden = form.endWhen === 0;
+        var once = $("repeat-select").value === "once";
+        $("days-row").hidden = once;
+        $("once-field").hidden = !once;
+        var sunWord = form.when === 1 ? "sunrise" : "sunset";
+        Array.prototype.forEach.call(document.querySelectorAll(".sun-word"), function (el) { el.textContent = sunWord; });
+        var endWord = form.endWhen === 1 ? "sunrise" : "sunset";
+        Array.prototype.forEach.call(document.querySelectorAll(".end-sun-word"), function (el) { el.textContent = endWord; });
+        $("end-toggle").setAttribute("aria-checked", String(form.endOn));
+        $("enable-toggle").setAttribute("aria-checked", String(form.enabled));
+        updatePreview();
+      }
+      function formRuleDraft() {
+        var repeatVal = $("repeat-select").value;
+        var rule = {
+          sact: form.action,
+          stime_opt: form.when,
+          smin: form.when === 0 ? timeToMins($("start-time").value)
+                : form.offsetDir * clampOffset($("start-offset-mins").value),
+          repeat: repeatVal === "once" ? 0 : 1,
+          wday: form.days.slice(),
+          enable: form.enabled ? 1 : 0,
+          etime_opt: form.endOn ? form.endWhen : -1,
+          emin: form.endOn
+            ? (form.endWhen === 0 ? timeToMins($("end-time").value)
+               : form.endOffsetDir * clampOffset($("end-offset-mins").value))
+            : 0,
+          eact: form.endOn ? form.endAction : -1
+        };
+        if (repeatVal === "once" && $("once-date").value) {
+          var p = $("once-date").value.split("-");
+          rule.year = Number(p[0]); rule.month = Number(p[1]); rule.day = Number(p[2]);
+        }
+        return rule;
+      }
+      function updatePreview() {
+        var rule = formRuleDraft();
+        var text = ruleLine(rule) + " · " + daysText(rule) + (rule.enable ? "" : " · Paused");
+        $("preview-text").textContent = text;
+      }
+      function timeToMins(v) {
+        if (!v) return 0;
+        var p = v.split(":");
+        return Number(p[0]) * 60 + Number(p[1] || 0);
+      }
+      function minsToTime(mins) {
+        mins = ((mins % 1440) + 1440) % 1440;
+        var h = Math.floor(mins / 60), m = mins % 60;
+        return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+      }
+      function clampOffset(v) {
+        var n = Math.round(Number(v) || 0);
+        return Math.max(0, Math.min(359, n));
+      }
+      function presetForDays(days) {
+        var key = days.map(function (d, i) { return d ? i : null; }).filter(function (x) { return x !== null; }).join(",");
+        if (key === "0,1,2,3,4,5,6") return "daily";
+        if (key === "1,2,3,4,5") return "weekdays";
+        if (key === "0,6") return "weekends";
+        return "custom";
+      }
+      function applyPreset(val) {
+        if (val === "daily") form.days = [1, 1, 1, 1, 1, 1, 1];
+        else if (val === "weekdays") form.days = [0, 1, 1, 1, 1, 1, 0];
+        else if (val === "weekends") form.days = [1, 0, 0, 0, 0, 0, 1];
+        buildDaysRow();
+      }
+
+      function openForm(target, rule) {
+        form.targetKey = target.key;
+        form.ruleId = rule ? rule.id : null;
+        form.original = rule || null;
+        var deviceName = target.device.alias || "Device";
+        $("form-title").textContent = rule ? "Edit schedule" : "Add a schedule";
+        $("form-sub").textContent = target.childId ? deviceName + " · " + target.label : deviceName;
+        $("form-save").textContent = rule ? "Save changes" : "Add schedule";
+        $("form-error").hidden = true;
+
+        if (rule) {
+          form.action = rule.sact === 0 ? 0 : 1;
+          form.when = rule.stime_opt || 0;
+          if (form.when === 0) $("start-time").value = minsToTime(rule.smin || 0);
+          var off = sunOffset(rule.smin || 0);
+          $("start-offset-mins").value = Math.abs(off);
+          form.offsetDir = off < 0 ? -1 : 1;
+          form.days = (rule.wday && rule.wday.length === 7) ? rule.wday.map(function (d) { return d ? 1 : 0; }) : [1,1,1,1,1,1,1];
+          if (!rule.repeat) {
+            $("repeat-select").value = "once";
+            if (rule.year && rule.month && rule.day) {
+              $("once-date").value = rule.year + "-" + String(rule.month).padStart(2, "0") + "-" + String(rule.day).padStart(2, "0");
+            }
+          } else {
+            $("repeat-select").value = presetForDays(form.days);
+          }
+          form.endOn = rule.etime_opt !== -1 && rule.etime_opt != null;
+          form.endAction = rule.eact === 1 ? 1 : 0;
+          form.endWhen = form.endOn ? (rule.etime_opt || 0) : 0;
+          if (form.endWhen === 0) $("end-time").value = minsToTime(rule.emin || 0);
+          var eoff = sunOffset(rule.emin || 0);
+          $("end-offset-mins").value = Math.abs(eoff);
+          form.endOffsetDir = eoff < 0 ? -1 : 1;
+          form.enabled = !!rule.enable;
+          $("rule-name").value = rule.name && rule.name !== "Schedule Rule" ? rule.name : "";
+        } else {
+          form.action = 1;
+          form.when = 2;
+          $("start-time").value = "19:00";
+          $("start-offset-mins").value = 0;
+          form.offsetDir = -1;
+          form.days = [1, 1, 1, 1, 1, 1, 1];
+          $("repeat-select").value = "daily";
+          var tomorrow = new Date(Date.now() + 86400000);
+          $("once-date").value = tomorrow.toISOString().slice(0, 10);
+          form.endOn = false;
+          form.endAction = 0;
+          form.endWhen = 0;
+          $("end-time").value = "23:00";
+          $("end-offset-mins").value = 0;
+          form.endOffsetDir = 1;
+          form.enabled = true;
+          $("rule-name").value = "";
+        }
+        setSeg("seg-action", form.action);
+        setSeg("seg-when", form.when);
+        setSeg("seg-start-offset-dir", form.offsetDir);
+        setSeg("seg-end-action", form.endAction);
+        setSeg("seg-end-when", form.endWhen);
+        setSeg("seg-end-offset-dir", form.endOffsetDir);
+        buildDaysRow();
+        syncFormVisibility();
+        $("form-overlay").hidden = false;
+        document.body.style.overflow = "hidden";
+      }
+      function closeForm() {
+        $("form-overlay").hidden = true;
+        document.body.style.overflow = "";
+      }
+      function saveForm() {
+        var target = state.targets[form.targetKey];
+        if (!target) { closeForm(); return; }
+        var errEl = $("form-error");
+        var repeatVal = $("repeat-select").value;
+        if (repeatVal !== "once" && !form.days.some(function (d) { return d; })) {
+          errEl.textContent = "Pick at least one day, or choose “Once, on a date”.";
+          errEl.hidden = false;
+          return;
+        }
+        if (repeatVal === "once" && !$("once-date").value) {
+          errEl.textContent = "Pick a date for this one-time schedule.";
+          errEl.hidden = false;
+          return;
+        }
+        errEl.hidden = true;
+        var draft = formRuleDraft();
+        var rule = {};
+        if (form.original) {
+          Object.keys(form.original).forEach(function (k) { rule[k] = form.original[k]; });
+          delete rule.remain;
+        }
+        Object.keys(draft).forEach(function (k) { rule[k] = draft[k]; });
+        rule.name = $("rule-name").value.trim() || "Schedule Rule";
+        if (repeatVal !== "once") { rule.year = 0; rule.month = 0; rule.day = 0; }
+        if (!form.original) { delete rule.id; rule.force = 1; }
+
+        var btn = $("form-save");
+        btn.disabled = true;
+        btn.textContent = "Saving…";
+        var cmd = form.original ? "edit_rule" : "add_rule";
+        mutate(target, sendRuleCommand(target, cmd, rule),
+               form.original ? "Schedule saved." : "Schedule added to " + target.label + ".")
+          .then(function () { closeForm(); })
+          .catch(function (err) {
+            errEl.textContent = err.message;
+            errEl.hidden = false;
+          })
+          .then(function () {
+            btn.disabled = false;
+            btn.textContent = form.original ? "Save changes" : "Add schedule";
+          });
+      }
+
+      /* ---------------- copy ---------------- */
+      var copyState = { sourceKey: null, rule: null };
+      function openCopy(target, rule) {
+        copyState.sourceKey = target.key;
+        copyState.rule = rule;
+        $("copy-sub").textContent = "“" + ruleLine(rule) + " · " + daysText(rule) + "” from " + target.label + ".";
+        $("copy-error").hidden = true;
+        var options = [];
+        state.targetOrder.forEach(function (k) {
+          var t = state.targets[k];
+          if (!t || k === target.key) return;
+          var label = (t.device.alias || "Device") + (t.childId ? " · " + t.label : "");
+          if (!isOnline(t.device)) label += " (offline)";
+          options.push('<option value="' + esc(k) + '"' + (isOnline(t.device) ? "" : " disabled") + ">" + esc(label) + "</option>");
+        });
+        $("copy-target").innerHTML = options.length
+          ? options.join("")
+          : '<option value="">No other devices on this account</option>';
+        $("copy-save").disabled = !options.length;
+        $("copy-overlay").hidden = false;
+        document.body.style.overflow = "hidden";
+      }
+      function closeCopy() {
+        $("copy-overlay").hidden = true;
+        document.body.style.overflow = "";
+      }
+      function saveCopy() {
+        var target = state.targets[$("copy-target").value];
+        if (!target || !copyState.rule) { closeCopy(); return; }
+        var rule = {};
+        Object.keys(copyState.rule).forEach(function (k) { rule[k] = copyState.rule[k]; });
+        delete rule.id;
+        delete rule.remain;
+        rule.force = 1;
+        var btn = $("copy-save");
+        btn.disabled = true;
+        btn.textContent = "Copying…";
+        var ensureNamespace = target.namespace || !isOnline(target.device)
+          ? Promise.resolve()
+          : fetchRules(target).catch(function () {});
+        ensureNamespace.then(function () {
+          return mutate(target, sendRuleCommand(target, "add_rule", rule),
+                        "Copied to " + target.label + ".");
+        }).then(function () {
+          closeCopy();
+        }).catch(function (err) {
+          var e = $("copy-error");
+          e.textContent = err.message;
+          e.hidden = false;
+        }).then(function () {
+          btn.disabled = false;
+          btn.textContent = "Copy schedule";
+        });
+      }
+
+      /* ---------------- events ---------------- */
+      function findRule(target, id) {
+        return (target.rules || []).filter(function (r) { return String(r.id) === String(id); })[0];
+      }
+
+      $("device-list").addEventListener("click", function (ev) {
+        var btn = ev.target.closest("[data-action]");
+        if (!btn) return;
+        var action = btn.getAttribute("data-action");
+        if (action === "collapse") {
+          var deviceId = btn.getAttribute("data-device");
+          state.collapsed[deviceId] = !state.collapsed[deviceId];
+          renderList();
+          return;
+        }
+        var target = state.targets[btn.getAttribute("data-target")];
+        if (!target) return;
+        var rule = btn.getAttribute("data-rule") ? findRule(target, btn.getAttribute("data-rule")) : null;
+        if (action !== "delete" && action !== "delete-confirm") state.confirmDelete = null;
+
+        if (action === "add") openForm(target, null);
+        else if (action === "edit" && rule) openForm(target, rule);
+        else if (action === "copy" && rule) openCopy(target, rule);
+        else if (action === "retry") loadTarget(target);
+        else if (action === "delete" && rule) {
+          state.confirmDelete = target.key + "|" + rule.id;
+          renderList();
+        } else if (action === "delete-cancel") {
+          state.confirmDelete = null;
+          renderList();
+        } else if (action === "delete-confirm" && rule) {
+          state.confirmDelete = null;
+          mutate(target, sendRuleCommand(target, "delete_rule", { id: rule.id }), "Schedule deleted.").catch(function () {});
+        } else if (action === "toggle" && rule) {
+          var updated = {};
+          Object.keys(rule).forEach(function (k) { updated[k] = rule[k]; });
+          delete updated.remain;
+          updated.enable = rule.enable ? 0 : 1;
+          mutate(target, sendRuleCommand(target, "edit_rule", updated),
+                 updated.enable ? "Schedule resumed." : "Schedule paused.").catch(function () {});
+        } else if (action === "overall") {
+          var enable = Number(btn.getAttribute("data-enable"));
+          var ns = target.namespace || "schedule";
+          var inner = {};
+          if (target.childId) inner.context = { child_ids: [target.childId] };
+          inner[ns] = { set_overall_enable: { enable: enable } };
+          mutate(target, passthrough(target.device, inner).then(function (resp) {
+            var err = innerErr(resp, ns, "set_overall_enable");
+            if (err !== 0) throw ApiError("The device refused that change (error " + err + ").", err);
+          }), enable ? "Schedules resumed." : "All schedules paused.").catch(function () {});
+        }
+      });
+
+      $("search").addEventListener("input", function () {
+        state.search = this.value;
+        renderList();
+      });
+      $("collapse-btn").addEventListener("click", function () {
+        var anyOpen = state.devices.some(function (d) { return !state.collapsed[d.deviceId]; });
+        state.devices.forEach(function (d) { state.collapsed[d.deviceId] = anyOpen; });
+        this.textContent = anyOpen ? "Expand all" : "Collapse all";
+        renderList();
+      });
+      $("refresh-btn").addEventListener("click", function () {
+        if (state.loadingDevices) return;
+        loadDevices().catch(function (err) {
+          if (err.code === -20651 || err.code === -20655) sessionExpired();
+          else toast(err.message);
+        });
+      });
+      $("signout-btn").addEventListener("click", function () {
+        state.token = null;
+        state.devices = [];
+        state.targets = {};
+        state.targetOrder = [];
+        clearStored();
+        $("email").value = "";
+        $("password").value = "";
+        showLogin("<p>Signed out. Your saved sign-in on this device has been cleared.</p>", false);
+      });
+
+      /* form wiring */
+      function segWire(id, apply) {
+        $(id).addEventListener("click", function (ev) {
+          var b = ev.target.closest("button[data-val]");
+          if (!b) return;
+          apply(Number(b.getAttribute("data-val")));
+          setSeg(id, Number(b.getAttribute("data-val")));
+          syncFormVisibility();
+        });
+      }
+      segWire("seg-action", function (v) {
+        form.action = v;
+        if (!form.endOn) { form.endAction = v === 1 ? 0 : 1; setSeg("seg-end-action", form.endAction); }
+      });
+      segWire("seg-when", function (v) { form.when = v; });
+      segWire("seg-start-offset-dir", function (v) { form.offsetDir = v; });
+      segWire("seg-end-action", function (v) { form.endAction = v; });
+      segWire("seg-end-when", function (v) { form.endWhen = v; });
+      segWire("seg-end-offset-dir", function (v) { form.endOffsetDir = v; });
+      $("days-row").addEventListener("click", function (ev) {
+        var b = ev.target.closest("button[data-day]");
+        if (!b) return;
+        var i = Number(b.getAttribute("data-day"));
+        form.days[i] = form.days[i] ? 0 : 1;
+        b.setAttribute("aria-pressed", String(!!form.days[i]));
+        $("repeat-select").value = presetForDays(form.days);
+        updatePreview();
+      });
+      $("repeat-select").addEventListener("change", function () {
+        applyPreset(this.value);
+        syncFormVisibility();
+      });
+      ["start-time", "end-time", "start-offset-mins", "end-offset-mins", "once-date"].forEach(function (id) {
+        $(id).addEventListener("input", updatePreview);
+        $(id).addEventListener("change", updatePreview);
+      });
+      $("end-toggle").addEventListener("click", function () {
+        form.endOn = !form.endOn;
+        syncFormVisibility();
+      });
+      $("enable-toggle").addEventListener("click", function () {
+        form.enabled = !form.enabled;
+        syncFormVisibility();
+      });
+      $("form-cancel").addEventListener("click", closeForm);
+      $("form-save").addEventListener("click", saveForm);
+      $("form-overlay").addEventListener("click", function (ev) { if (ev.target === this) closeForm(); });
+      $("copy-cancel").addEventListener("click", closeCopy);
+      $("copy-save").addEventListener("click", saveCopy);
+      $("copy-overlay").addEventListener("click", function (ev) { if (ev.target === this) closeCopy(); });
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") { closeForm(); closeCopy(); }
+      });
+
+      /* ---------------- login ---------------- */
+      $("login-form").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var email = $("email").value.trim();
+        var password = $("password").value;
+        if (!email || !password) return;
+        state.remember = $("remember").checked;
+        if (!state.terminalUUID) state.terminalUUID = uuid();
+        var btn = $("login-btn");
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Signing in…';
+        postJson(CLOUD, {
+          method: "login",
+          params: {
+            appType: "Kasa_Android_Mix",
+            cloudUserName: email,
+            cloudPassword: password,
+            terminalUUID: state.terminalUUID
+          }
+        }).then(function (data) {
+          var result = checkCloud(data);
+          // Login can report failure inside result even with error_code 0.
+          var innerCode = result.errorCode != null ? Number(result.errorCode) : 0;
+          if (innerCode) throw ApiError(cloudErrorMessage(innerCode, result.errorMsg), innerCode);
+          if (!result.token) throw ApiError("TP-Link didn't return a sign-in token. Try again.", "no-token");
+          state.token = result.token;
+          state.email = email;
+          $("password").value = "";
+          saveSession();
+          showApp();
+          return loadDevices();
+        }).catch(function (err) {
+          $("password").value = "";
+          if (state.token && (err.code === -20651 || err.code === -20655)) { sessionExpired(); return; }
+          showLogin("<p>" + esc(err.message) + "</p>", true);
+        }).then(function () {
+          btn.disabled = false;
+          btn.textContent = "Sign in";
+        });
+      });
+
+      /* ---------------- start ---------------- */
+      (function init() {
+        var stored = loadStored();
+        if (stored) {
+          if (stored.email) $("email").value = stored.email;
+          if (stored.terminalUUID) state.terminalUUID = stored.terminalUUID;
+          if (stored.token) {
+            state.token = stored.token;
+            state.email = stored.email || "";
+            state.remember = true;
+            showApp();
+            loadDevices().catch(function (err) {
+              if (err.code === -20651 || err.code === -20655) {
+                sessionExpired();
+              } else {
+                showLogin(
+                  "<p>" + esc(err.message) + "</p>" +
+                  '<p><button class="btn btn-small" type="button" id="retry-saved">Try my saved sign-in again</button></p>',
+                  true
+                );
+                var retry = $("retry-saved");
+                if (retry) retry.addEventListener("click", function () {
+                  showApp();
+                  loadDevices().catch(function (e2) {
+                    if (e2.code === -20651 || e2.code === -20655) sessionExpired();
+                    else showLogin("<p>" + esc(e2.message) + "</p>", true);
+                  });
+                });
+              }
+            });
+            return;
+          }
+        }
+        showLogin(null, false);
+      })();
+    </script>
+  </body>
+</html>
