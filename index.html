@@ -454,6 +454,7 @@
             <summary>How it works</summary>
             <p>Each day, the earlier or later of the two times wins: “later of 30 min before sunset and 9:00 PM” never comes on before 9:00, but follows a late summer sunset. The morning version works the other way — off at the earlier of 30 min after sunrise and 7:00 AM.</p>
             <p>Kasa devices can't do this comparison themselves, so Refresh works out the next 14 days here and writes them to the device as one-time times. They keep running with this page closed; come back about once a week and Refresh again as the sun times shift.</p>
+            <p>If a device refuses the way the times are written, Refresh automatically tries plainer formats and tells you which one it accepted.</p>
             <p>You can also add a follow-up action — for example off at 11:00 PM, at sunrise, or a few hours after the start. Refresh writes that too, even when it falls after midnight.</p>
             <p>Your location and these definitions stay on this device and browser, under your account email — only the resulting times go to your devices. Times use this browser's time zone, so refresh from your home time zone.</p>
           </details>
@@ -799,7 +800,7 @@
         confirmDelete: null,  // "targetKey|ruleId"
         search: "",
         loadingDevices: false,
-        smart: { smarts: [], location: null, lastRefreshedAt: null, coverageThrough: null },
+        smart: { smarts: [], location: null, lastRefreshedAt: null, coverageThrough: null, formats: {} },
         smartLoadedFor: null,
         confirmDeleteSmart: null,
         smartRefreshing: false,
@@ -1037,51 +1038,214 @@
         return out;
       }
       function smartMarker(smart) { return "KS-" + smart.id + " "; }
-      function generatedRuleName(smart) {
-        return (smartMarker(smart) + (smart.name || "Smart schedule")).slice(0, 48);
-      }
       function smartIdFromRuleName(name) {
-        var m = /^KS-([A-Z0-9]{6,10})\b/.exec(String(name || ""));
+        var m = /^KS-?([A-Z0-9]{6,10})\b/.exec(String(name || ""));
         return m ? m[1] : null;
       }
       function localDateKey(d) {
         return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") +
                "-" + String(d.getDate()).padStart(2, "0");
       }
+
+      /* One-time rule formats. Real-device report (2026-12-22): a plain
+         repeating schedule saves fine, but the first generated one-time
+         rule was refused with device error -12, with only one schedule
+         already on the device (so not the 32-rule cap). The generated
+         rule differed from a working plain rule in its long marker name,
+         its one-time date, and its paired end action — and some firmware
+         (bulbs especially) only supports etime_opt -1, i.e. no end action
+         riding in the same rule. So Refresh probes: it writes the first
+         entry in the original format, and on error -12 retries plainer
+         formats in this order until the device accepts one, then writes
+         the rest in that format and remembers it for that device. Every
+         format keeps the KS marker + smart id in the rule name (short
+         forms are 10-11 chars) so the next refresh can find and replace
+         its own rules, and month stays 1-12 as documented. */
+      var SMART_RULE_FORMATS = [
+        { id: "original", name: "long", wday: "ones", end: "paired", extra: true,
+          label: "original format (long name, end time in the same rule)" },
+        { id: "short-name", name: "short", wday: "ones", end: "paired", extra: true,
+          label: "short name, end time in the same rule" },
+        { id: "short-name-wday-zeros", name: "short", wday: "zeros", end: "paired", extra: true,
+          label: "short name, weekday flags off, end time in the same rule" },
+        { id: "separate-end", name: "short", wday: "zeros", end: "separate", extra: true,
+          label: "short name, weekday flags off, end time as its own rule" },
+        { id: "separate-end-wday-ones", name: "short", wday: "ones", end: "separate", extra: true,
+          label: "short name, weekday flags on, end time as its own rule" },
+        { id: "minimal", name: "plain", wday: "ones", end: "separate", extra: false,
+          label: "plainest format (short name, no extra fields, end time as its own rule)" },
+        { id: "minimal-wday-zeros", name: "plain", wday: "zeros", end: "separate", extra: false,
+          label: "plainest format with weekday flags off" }
+      ];
+      function smartRuleFormat(id) {
+        for (var i = 0; i < SMART_RULE_FORMATS.length; i++) {
+          if (SMART_RULE_FORMATS[i].id === id) return SMART_RULE_FORMATS[i];
+        }
+        return null;
+      }
+      // Remembered format first (if still known), then the rest of the ladder.
+      function formatProbeOrder(rememberedId) {
+        var ids = SMART_RULE_FORMATS.map(function (f) { return f.id; });
+        if (!smartRuleFormat(rememberedId)) return ids;
+        return [rememberedId].concat(ids.filter(function (id) { return id !== rememberedId; }));
+      }
+      function ruleNameForFormat(smart, format) {
+        if (format.name === "long") {
+          return (smartMarker(smart) + (smart.name || "Smart schedule")).slice(0, 48);
+        }
+        if (format.name === "plain") return "KS" + smart.id;
+        return "KS-" + smart.id;
+      }
+      function oneTimeRule(smart, action, when, pairedEnd, format) {
+        var rule = {
+          name: ruleNameForFormat(smart, format),
+          sact: action,
+          stime_opt: 0,
+          smin: when.getHours() * 60 + when.getMinutes(),
+          repeat: 0,
+          wday: format.wday === "zeros" ? [0, 0, 0, 0, 0, 0, 0] : [1, 1, 1, 1, 1, 1, 1],
+          enable: 1,
+          year: when.getFullYear(),
+          month: when.getMonth() + 1,
+          day: when.getDate()
+        };
+        if (format.extra) {
+          // Defaults match tplink-cloud-api's with_one_run builder
+          // (etime_opt -1, emin 0, eact -1 when there is no end action).
+          rule.etime_opt = pairedEnd ? 0 : -1;
+          rule.emin = pairedEnd ? pairedEnd.when.getHours() * 60 + pairedEnd.when.getMinutes() : 0;
+          rule.eact = pairedEnd ? pairedEnd.action : -1;
+          rule.force = 1;
+        }
+        return rule;
+      }
+      // One planned entry { action, when, end: {action, when} | null }
+      // becomes 1 rule (paired end, same calendar day) or 2 rules.
+      function entryRules(smart, entry, format) {
+        var canPair = entry.end &&
+          localDateKey(entry.end.when) === localDateKey(entry.when);
+        if (format.end === "paired" && canPair) {
+          return [oneTimeRule(smart, entry.action, entry.when, entry.end, format)];
+        }
+        var rules = [oneTimeRule(smart, entry.action, entry.when, null, format)];
+        if (entry.end) rules.push(oneTimeRule(smart, entry.end.action, entry.end.when, null, format));
+        return rules;
+      }
+      function rulesForFormat(smart, entries, format) {
+        var out = [];
+        entries.forEach(function (entry) {
+          entryRules(smart, entry, format).forEach(function (r) { out.push(r); });
+        });
+        return out;
+      }
+      // Probe with an entry that exercises the paired end action when
+      // there is one, so a format is only trusted once its hardest
+      // shape has been accepted.
+      function probeEntryIndex(entries) {
+        for (var i = 0; i < entries.length; i++) {
+          if (entries[i].end &&
+              localDateKey(entries[i].end.when) === localDateKey(entries[i].when)) return i;
+        }
+        return entries.length ? 0 : -1;
+      }
+
+      // Write all entries, probing formats on device error -12.
+      // hooks: addRule(rule) -> Promise, cleanup() -> Promise<count>
+      // (removes this smart schedule's marker rules from the device),
+      // onStatus(format, attemptIndex, attemptCount), onProgress().
+      // Resolves { format, written, tried: [formatIds] }. On failure the
+      // error carries .tried, and .nothingLeft when cleanup confirmed no
+      // partial set remains (.cleanupFailed when it could not confirm).
+      function writeSmartEntries(smart, entries, formatOrder, hooks) {
+        if (!entries.length) return Promise.resolve({ format: null, written: 0, tried: [] });
+        var probeIdx = probeEntryIndex(entries);
+        var tried = [];
+        function addAll(rules, counter) {
+          var chain = Promise.resolve();
+          rules.forEach(function (rule) {
+            chain = chain.then(function () {
+              return hooks.addRule(rule).then(function () {
+                counter.n++;
+                if (hooks.onProgress) hooks.onProgress();
+              });
+            });
+          });
+          return chain;
+        }
+        function attempt(fi) {
+          if (fi >= formatOrder.length) {
+            var e = new Error("The device refused every one-time format tried (error -12).");
+            e.code = -12;
+            e.tried = tried.slice();
+            e.nothingLeft = true;
+            throw e;
+          }
+          var format = smartRuleFormat(formatOrder[fi]);
+          tried.push(format.id);
+          if (hooks.onStatus) hooks.onStatus(format, fi, formatOrder.length);
+          var probeCounter = { n: 0 };
+          return addAll(entryRules(smart, entries[probeIdx], format), probeCounter)
+            .then(function () {
+              var rest = [];
+              entries.forEach(function (entry, i) {
+                if (i !== probeIdx) {
+                  entryRules(smart, entry, format).forEach(function (r) { rest.push(r); });
+                }
+              });
+              var restCounter = { n: 0 };
+              return addAll(rest, restCounter).then(function () {
+                return { format: format, written: probeCounter.n + restCounter.n, tried: tried.slice() };
+              }, function (err) {
+                // Format was proven by the probe, so a later failure is
+                // not a format problem: remove the partial set rather
+                // than leave e.g. on-times without their off-times.
+                err.tried = tried.slice();
+                return hooks.cleanup().then(function () {
+                  err.nothingLeft = true;
+                  throw err;
+                }, function (cleanupErr) {
+                  if (cleanupErr.code === -20651 || cleanupErr.code === -20655) throw cleanupErr;
+                  err.cleanupFailed = true;
+                  throw err;
+                });
+              });
+            }, function (err) {
+              err.tried = tried.slice();
+              var sessionExpired = err.code === -20651 || err.code === -20655;
+              // A clean -12 with nothing written needs no cleanup; any
+              // partial probe write (or an ambiguous network failure
+              // that may still have landed) must be removed before
+              // trying the next format, so no duplicate/orphan remains.
+              var needsCleanup = !sessionExpired && (probeCounter.n > 0 || err.code !== -12);
+              if (!needsCleanup) {
+                if (err.code === -12) return attempt(fi + 1);
+                throw err;
+              }
+              return hooks.cleanup().then(function () {
+                if (err.code === -12) return attempt(fi + 1);
+                err.nothingLeft = true;
+                throw err;
+              }, function (cleanupErr) {
+                if (cleanupErr.code === -20651 || cleanupErr.code === -20655) throw cleanupErr;
+                err.cleanupFailed = true;
+                throw err;
+              });
+            });
+        }
+        return attempt(0);
+      }
+
       // Plan one smart schedule's refresh: which existing device rules are
       // this schedule's own generated rules (safe to delete), and which
-      // one-time rules to write for the next `daysAhead` days.
+      // one-time entries to write for the next `daysAhead` days. Entries
+      // stay format-neutral; entryRules() renders them per format.
       function planSmartRefresh(smart, loc, now, existingRules, daysAhead) {
         daysAhead = daysAhead || 14;
         var deleteIds = (existingRules || []).filter(function (r) {
           return smartIdFromRuleName(r.name) === smart.id;
         }).map(function (r) { return r.id; });
-        var addRules = [], triggers = [];
+        var entries = [], triggers = [];
         var throughDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysAhead - 1);
-        // Match the one-time rule shape the rest of this page sends:
-        // repeat 0 with a specific date; wday all-ones. When pairedEnd is
-        // given it rides in the same rule as its end action (etime_opt 0);
-        // a follow-up on a later calendar day can't, so it is written as
-        // its own one-time rule — same KS- marker name either way, so the
-        // next refresh deletes and replaces both.
-        function oneTimeRule(action, when, pairedEnd) {
-          return {
-            name: generatedRuleName(smart),
-            sact: action,
-            stime_opt: 0,
-            smin: when.getHours() * 60 + when.getMinutes(),
-            repeat: 0,
-            wday: [1, 1, 1, 1, 1, 1, 1],
-            enable: 1,
-            etime_opt: pairedEnd ? 0 : -1,
-            emin: pairedEnd ? pairedEnd.when.getHours() * 60 + pairedEnd.when.getMinutes() : 0,
-            eact: pairedEnd ? pairedEnd.action : -1,
-            year: when.getFullYear(),
-            month: when.getMonth() + 1,
-            day: when.getDate(),
-            force: 1
-          };
-        }
         if (smart.enabled && loc) {
           for (var i = 0; i < daysAhead; i++) {
             var day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
@@ -1096,24 +1260,23 @@
             // off time that was already on the device.
             if (t.trigger.getTime() <= now.getTime() + 30000) {
               if (endWhen && endWhen.getTime() > now.getTime() + 30000) {
-                addRules.push(oneTimeRule(smart.end.action, endWhen, null));
+                entries.push({ action: smart.end.action, when: endWhen, end: null });
                 triggers.push(t);
               }
               continue;
             }
-            if (endWhen && localDateKey(endWhen) === localDateKey(t.trigger)) {
-              addRules.push(oneTimeRule(smart.action, t.trigger,
-                                        { action: smart.end.action, when: endWhen }));
-            } else {
-              addRules.push(oneTimeRule(smart.action, t.trigger, null));
-              if (endWhen) addRules.push(oneTimeRule(smart.end.action, endWhen, null));
-            }
+            entries.push({
+              action: smart.action,
+              when: t.trigger,
+              end: endWhen ? { action: smart.end.action, when: endWhen } : null
+            });
             triggers.push(t);
           }
         }
         return {
           deleteIds: deleteIds,
-          addRules: addRules,
+          entries: entries,
+          addRules: rulesForFormat(smart, entries, SMART_RULE_FORMATS[0]),
           triggers: triggers,
           coverageThrough: smart.enabled ? localDateKey(throughDay) : null
         };
@@ -1902,7 +2065,7 @@
       /* ---------------- smart schedules: storage ---------------- */
       function smartStoreKey() { return "kasa-smart:" + (state.email || "").toLowerCase(); }
       function loadSmartStore() {
-        state.smart = { smarts: [], location: null, lastRefreshedAt: null, coverageThrough: null };
+        state.smart = { smarts: [], location: null, lastRefreshedAt: null, coverageThrough: null, formats: {} };
         state.smartLoadedFor = (state.email || "").toLowerCase();
         try {
           var raw = localStorage.getItem(smartStoreKey());
@@ -1915,6 +2078,11 @@
             if (data) {
               state.smart.lastRefreshedAt = data.lastRefreshedAt || null;
               state.smart.coverageThrough = data.coverageThrough || null;
+              if (data.formats && typeof data.formats === "object") {
+                Object.keys(data.formats).forEach(function (k) {
+                  if (smartRuleFormat(data.formats[k])) state.smart.formats[k] = data.formats[k];
+                });
+              }
             }
           }
         } catch (e) { /* storage unavailable — smart schedules just won't persist */ }
@@ -2347,6 +2515,25 @@
         });
       }
 
+      // Remove every generated rule for one smart schedule from a target,
+      // re-reading the device first so rules written moments ago (e.g. a
+      // probe that half-succeeded) are found too. Resolves with how many
+      // were removed; rejects if the device can't be read or written.
+      function cleanupSmartRules(target, smartId) {
+        return fetchRules(target).then(function () {
+          var ids = (target.rules || []).filter(function (r) {
+            return smartIdFromRuleName(r.name) === smartId;
+          }).map(function (r) { return r.id; });
+          var chain = Promise.resolve();
+          ids.forEach(function (id) {
+            chain = chain.then(function () {
+              return sendRuleCommand(target, "delete_rule", { id: id });
+            });
+          });
+          return chain.then(function () { return ids.length; });
+        });
+      }
+
       function refreshSmarts() {
         if (state.smartRefreshing) return;
         var smarts = state.smart.smarts;
@@ -2375,20 +2562,23 @@
             });
           });
           return prep.then(function () {
-            var totalOps = 0, doneOps = 0;
-            plans.forEach(function (p) {
-              if (p.plan) totalOps += p.plan.deleteIds.length + p.plan.addRules.length;
-            });
+            var doneOps = 0;
             function progress() {
               btn.innerHTML = '<span class="spinner"></span> Refreshing… ' +
-                (totalOps ? "(" + doneOps + " of " + totalOps + ")" : "");
+                (doneOps ? "(" + doneOps + " done)" : "");
             }
             progress();
             var affected = {};
             var chain = Promise.resolve();
             plans.forEach(function (p) {
               if (!p.plan) return;
+              p.written = 0;
+              p.format = null;
+              p.tried = [];
               chain = chain.then(function () {
+                // Delete this schedule's previously generated rules first,
+                // so probing never runs into the device rule cap because
+                // of its own old times.
                 var ops = Promise.resolve();
                 p.plan.deleteIds.forEach(function (id) {
                   ops = ops.then(function () {
@@ -2396,20 +2586,49 @@
                       .then(function () { doneOps++; progress(); });
                   });
                 });
-                p.plan.addRules.forEach(function (rule) {
-                  ops = ops.then(function () {
-                    return sendRuleCommand(p.target, "add_rule", rule)
-                      .then(function () { doneOps++; progress(); });
-                  });
-                });
                 return ops.then(function () {
+                  if (!p.plan.entries.length) return null;
+                  var remembered = state.smart.formats[p.target.key];
+                  return writeSmartEntries(p.smart, p.plan.entries,
+                    formatProbeOrder(remembered), {
+                      addRule: function (rule) {
+                        return sendRuleCommand(p.target, "add_rule", rule)
+                          .then(function () { doneOps++; progress(); });
+                      },
+                      cleanup: function () {
+                        return cleanupSmartRules(p.target, p.smart.id);
+                      },
+                      onStatus: function (format, attemptIndex) {
+                        if (attemptIndex > 0) {
+                          setSmartStatus("“" + smartTargetLabel(p.smart) +
+                            "” refused that format (error -12). Trying: " +
+                            format.label + "…");
+                        }
+                      }
+                    });
+                }).then(function (result) {
+                  if (result && result.format) {
+                    p.format = result.format;
+                    p.written = result.written;
+                    p.tried = result.tried;
+                    // Remember what this device accepted, so the next
+                    // refresh goes straight to it.
+                    state.smart.formats[p.target.key] = result.format.id;
+                    saveSmartStore();
+                  }
                   p.smart.dirty = false;
                   p.smart.lastRefreshedAt = Date.now();
                   p.smart.coverageThrough = p.plan.coverageThrough;
                   affected[p.target.key] = p.target;
                 }).catch(function (err) {
                   if (err.code === -20651 || err.code === -20655) throw err;
+                  p.tried = err.tried || [];
                   p.error = err.message;
+                  if (err.cleanupFailed) {
+                    p.error += " Some partly-written times may still be on the device — tap Refresh to replace them, or delete the KS- times in its schedule list.";
+                  } else if (err.nothingLeft) {
+                    p.error += " Nothing was left written for it — tap Refresh to try again.";
+                  }
                   p.smart.dirty = true;
                   affected[p.target.key] = p.target;
                 });
@@ -2434,17 +2653,36 @@
               });
               return reread.then(function () {
                 renderList();
+                // Say plainly which format each device accepted, so it
+                // can be relayed if anything still looks wrong.
+                var formatNotes = [], seenFormat = {};
+                plans.forEach(function (p) {
+                  if (!p.format) return;
+                  var key = p.target.key + "|" + p.format.id;
+                  if (seenFormat[key]) return;
+                  seenFormat[key] = true;
+                  formatNotes.push("“" + smartTargetLabel(p.smart) + "” accepted: " +
+                    p.format.label + " (format “" + p.format.id + "”)" +
+                    (p.tried.length > 1
+                      ? ", after trying " + p.tried.length + " formats" : ""));
+                });
+                var formatText = formatNotes.length ? formatNotes.join(". ") + ". " : "";
                 if (errors.length) {
-                  setSmartStatus("Refreshed " + okCount + " of " + plans.length + ". Problems: " +
+                  setSmartStatus("Refreshed " + okCount + " of " + plans.length + ". " +
+                    formatText + "Problems: " +
                     errors.map(function (p) {
                       return "“" + (p.smart.name || smartLine(p.smart)) + "” — " + p.error;
                     }).join(" "));
                   toast("Some smart schedules couldn't be refreshed.");
                 } else {
-                  var written = plans.reduce(function (n, p) { return n + (p.plan ? p.plan.addRules.length : 0); }, 0);
-                  setSmartStatus("Done — " + written + " " + (written === 1 ? "time" : "times") +
-                    " written, through " + fmtDateKey(state.smart.coverageThrough) +
-                    ". Refresh again in about a week.");
+                  var written = plans.reduce(function (n, p) { return n + (p.written || 0); }, 0);
+                  if (!written) {
+                    setSmartStatus("Done — no times to write (smart schedules are paused).");
+                  } else {
+                    setSmartStatus("Done — " + written + " " + (written === 1 ? "time" : "times") +
+                      " written, through " + fmtDateKey(state.smart.coverageThrough) +
+                      ". " + formatText + "Refresh again in about a week.");
+                  }
                   toast("Smart schedules refreshed.");
                 }
               });
@@ -2794,7 +3032,7 @@
         state.targetOrder = [];
         // Smart definitions stay stored under the account email for next
         // sign-in on this device; just drop them from memory.
-        state.smart = { smarts: [], location: null, lastRefreshedAt: null, coverageThrough: null };
+        state.smart = { smarts: [], location: null, lastRefreshedAt: null, coverageThrough: null, formats: {} };
         state.smartLoadedFor = null;
         state.confirmDeleteSmart = null;
         state.locationEditorOpen = true;
