@@ -277,11 +277,30 @@
       @media (prefers-color-scheme: dark) { .toast { background: #eef2fa; color: #17233b; } }
 
       /* ---------- smart schedules ---------- */
-      .smart-card { padding: 18px; }
+      .smart-card { padding: 16px 18px; }
       .smart-card h2 { margin: 0; font-size: 1.25rem; letter-spacing: -0.01em; }
-      .smart-intro { color: var(--ink-2); margin: 4px 0 14px; font-size: 0.95rem; }
+      .smart-intro { color: var(--ink-2); margin: 3px 0 0; font-size: 0.95rem; }
+      .smart-how { margin: 2px 0 12px; color: var(--ink-2); font-size: 0.92rem; }
+      .smart-how summary, .next-times summary, .manual-details summary {
+        cursor: pointer; font-weight: 600; color: var(--ink-2); min-height: 36px;
+        display: flex; align-items: center; gap: 6px; list-style: none;
+      }
+      .smart-how summary::-webkit-details-marker,
+      .next-times summary::-webkit-details-marker,
+      .manual-details summary::-webkit-details-marker { display: none; }
+      .smart-how summary::before, .next-times summary::before, .manual-details summary::before {
+        content: "›"; font-size: 1.15rem; line-height: 1; transition: transform 0.15s ease;
+      }
+      .smart-how[open] summary::before, .next-times[open] summary::before,
+      .manual-details[open] summary::before { transform: rotate(90deg); }
+      @media (prefers-reduced-motion: reduce) {
+        .smart-how summary::before, .next-times summary::before,
+        .manual-details summary::before { transition: none; }
+      }
+      .smart-how p { margin: 4px 0 8px; }
+      .smart-how p:last-child { margin-bottom: 2px; }
       .smart-refresh-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
-      .smart-refresh-row .btn-primary { flex: 1 1 220px; min-height: 52px; font-size: 1.02rem; }
+      .smart-refresh-row .btn-primary { flex: 1 1 220px; min-height: 50px; font-size: 1.02rem; }
       .smart-meta { color: var(--ink-2); font-size: 0.9rem; flex: 1 1 200px; }
       .smart-warning {
         background: var(--warn-soft); border: 1px solid var(--line); border-radius: 12px;
@@ -291,36 +310,44 @@
       .smart-status:empty { display: none; }
       .location-row {
         display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
-        border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px;
+        border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px;
       }
       .location-row .loc-text { flex: 1 1 230px; font-size: 0.94rem; }
-      .location-row .loc-text .loc-sub { color: var(--ink-2); font-size: 0.88rem; display: block; margin-top: 2px; }
+      .location-editor { margin-top: 10px; }
+      .location-editor .geo-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+      .location-editor .geo-row .geo-or { color: var(--ink-2); font-size: 0.9rem; }
       .location-status {
-        border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px;
-        margin-top: 12px; font-size: 0.94rem; background: var(--card-2);
+        border: 1px solid var(--line); border-radius: 12px; padding: 10px 13px;
+        margin-top: 10px; font-size: 0.93rem; background: var(--card-2);
       }
+      .location-status:empty { display: none; }
       .location-status p { margin: 0 0 8px; }
       .location-status p:last-child { margin-bottom: 0; }
       .location-status.is-ok { background: var(--on-soft); }
       .location-status.is-error { background: var(--danger-soft); }
       .location-status.is-waiting { background: var(--warn-soft); }
       .location-status .loc-status-title { font-weight: 700; }
-      .manual-loc { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
+      .location-status details { margin-top: 6px; }
+      .location-status summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; }
+      .manual-details { margin-top: 4px; font-size: 0.92rem; }
+      .manual-loc { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 4px 0 6px; }
       .manual-loc .manual-help { flex: 1 1 100%; color: var(--ink-2); font-size: 0.88rem; margin: 0; }
-      .place-search { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+      .place-search { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
       .place-search .field { flex: 1 1 220px; margin: 0; }
       .place-search .btn { align-self: flex-end; min-height: 48px; }
       .place-results { list-style: none; margin: 10px 0 0; padding: 0; }
       .place-results li + li { margin-top: 8px; }
       .place-result {
         width: 100%; text-align: left; background: var(--card-2); border: 1px solid var(--line);
-        border-radius: 12px; padding: 12px 14px; min-height: 52px; font-size: 1rem;
+        border-radius: 12px; padding: 11px 14px; min-height: 50px; font-size: 1rem;
       }
       .place-result .p-sub { display: block; color: var(--ink-2); font-size: 0.88rem; margin-top: 1px; }
-      .manual-toggle-row { margin-top: 12px; }
       .manual-loc .field { flex: 1 1 130px; margin: 0; }
-      .smart-list { list-style: none; margin: 6px 0 0; padding: 0; }
-      .smart-item { display: flex; gap: 12px; align-items: flex-start; padding: 15px 2px; border-bottom: 1px solid var(--line); }
+      .smart-list { list-style: none; margin: 2px 0 0; padding: 0; }
+      .smart-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+      .next-times { margin-top: 2px; font-size: 0.9rem; }
+      .next-times summary { min-height: 38px; font-weight: 600; }
+      .next-times summary strong { color: var(--ink); }
       .smart-item:last-child { border-bottom: 0; }
       .smart-item .s-main { flex: 1; min-width: 0; }
       .smart-item .s-name { font-weight: 700; overflow-wrap: anywhere; }
@@ -335,13 +362,12 @@
       .needs-tag { background: var(--warn-soft); color: var(--accent); }
       .preview-grid {
         display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-        gap: 5px 14px; margin: 10px 0 2px; padding: 0; list-style: none;
+        gap: 5px 14px; margin: 2px 0 4px; padding: 0; list-style: none;
         font-size: 0.9rem; color: var(--ink-2);
       }
       .preview-grid strong { color: var(--ink); font-weight: 700; }
-      .smart-item .r-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-      .smart-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-      .smart-note { color: var(--ink-2); font-size: 0.88rem; margin: 14px 2px 0; }
+      .smart-item .r-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+      .smart-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
       .smart-managed-note { color: var(--ink-2); font-size: 0.9rem; padding: 10px 2px 2px; margin: 0; }
       .compare-help { color: var(--ink-2); font-size: 0.9rem; margin: 8px 2px 0; }
     </style>
@@ -422,7 +448,13 @@
 
         <section class="device smart-card" id="smart-card" aria-labelledby="smart-title">
           <h2 id="smart-title">Smart schedules</h2>
-          <p class="smart-intro">For times a plain schedule can't express — like lights on at the later of 30 min before sunset and 9:00 PM (never earlier than 9:00), or off at the earlier of 30 min after sunrise and 7:00 AM. This page works out the next 14 days and writes them to the device as one-time times. Come back about once a week and tap Refresh so the shifting sun times stay right.</p>
+          <p class="smart-intro">A sun time vs. a fixed time — e.g. on at the later of 30 min before sunset and 9:00 PM.</p>
+          <details class="smart-how">
+            <summary>How it works</summary>
+            <p>Each day, the earlier or later of the two times wins: “later of 30 min before sunset and 9:00 PM” never comes on before 9:00, but follows a late summer sunset. The morning version works the other way — off at the earlier of 30 min after sunrise and 7:00 AM.</p>
+            <p>Kasa devices can't do this comparison themselves, so Refresh works out the next 14 days here and writes them to the device as one-time times. They keep running with this page closed; come back about once a week and Refresh again as the sun times shift.</p>
+            <p>Your location and these definitions stay on this device and browser, under your account email — only the resulting times go to your devices. Times use this browser's time zone, so refresh from your home time zone.</p>
+          </details>
 
           <div class="smart-refresh-row">
             <button class="btn btn-primary" id="smart-refresh-btn" type="button">Refresh smart schedules</button>
@@ -432,38 +464,39 @@
           <p class="smart-status" id="smart-status" aria-live="polite"></p>
 
           <div class="location-row">
-            <span class="loc-text">
-              <span id="smart-location-line">Location not set yet.</span>
-              <span class="loc-sub">Needed to work out sunrise and sunset for the next 14 days. It stays on this device — only the resulting times are sent to your Kasa devices. Times use this browser's time zone, so refresh from your home time zone.</span>
-            </span>
-            <button class="btn btn-small" id="smart-geo-btn" type="button">Use my location</button>
-            <button class="btn btn-small" id="smart-change-btn" type="button" hidden>Change</button>
+            <span class="loc-text" id="smart-location-line">Location not set yet.</span>
+            <button class="btn btn-small" id="smart-change-btn" type="button" aria-expanded="true">Set location</button>
           </div>
-          <form class="place-search" id="place-search-form">
-            <div class="field">
-              <label for="place-search-input">Or search for a place</label>
-              <input id="place-search-input" type="text" placeholder="City or ZIP — e.g. Eaton, OH or 45320" autocomplete="off" enterkeyhint="search" />
+          <div class="location-editor" id="location-editor">
+            <div class="geo-row">
+              <button class="btn btn-small" id="smart-geo-btn" type="button">Use my location</button>
+              <span class="geo-or">or search for a place:</span>
             </div>
-            <button class="btn btn-small btn-primary" id="place-search-btn" type="submit">Search</button>
-          </form>
-          <ul class="place-results" id="place-results"></ul>
-          <div class="location-status" id="smart-location-status" role="status" aria-live="polite">
-            <p><span class="loc-status-title">Location not set yet.</span> Tap “Use my location” and allow location if your browser asks — or search for your city or ZIP above and tap the result. Either way works for Refresh.</p>
-          </div>
-          <div class="manual-toggle-row">
-            <button class="btn btn-small btn-quiet" id="smart-manual-btn" type="button" aria-expanded="false">Enter coordinates instead</button>
-          </div>
-          <div class="manual-loc" id="smart-manual" hidden>
-            <p class="manual-help">Coordinates by hand — a nearby town is close enough for sunrise and sunset. West longitudes are negative.</p>
-            <div class="field">
-              <label for="smart-lat">Latitude</label>
-              <input id="smart-lat" type="number" step="any" min="-90" max="90" inputmode="decimal" placeholder="e.g. 39.74" />
+            <form class="place-search" id="place-search-form">
+              <div class="field">
+                <input id="place-search-input" type="text" placeholder="City or ZIP — e.g. Eaton, OH or 45320" aria-label="Search for a place by city or ZIP" autocomplete="off" enterkeyhint="search" />
+              </div>
+              <button class="btn btn-small btn-primary" id="place-search-btn" type="submit">Search</button>
+            </form>
+            <ul class="place-results" id="place-results"></ul>
+            <div class="location-status" id="smart-location-status" role="status" aria-live="polite">
+              <p><span class="loc-status-title">Location not set yet.</span> Tap “Use my location”, or search above and tap your place.</p>
             </div>
-            <div class="field">
-              <label for="smart-lon">Longitude</label>
-              <input id="smart-lon" type="number" step="any" min="-180" max="180" inputmode="decimal" placeholder="e.g. -84.64" />
-            </div>
-            <button class="btn btn-small btn-primary" id="smart-manual-save" type="button">Save location</button>
+            <details class="manual-details" id="smart-manual-details">
+              <summary>Enter coordinates instead</summary>
+              <div class="manual-loc" id="smart-manual">
+                <p class="manual-help">A nearby town is close enough. West longitudes are negative.</p>
+                <div class="field">
+                  <label for="smart-lat">Latitude</label>
+                  <input id="smart-lat" type="number" step="any" min="-90" max="90" inputmode="decimal" placeholder="e.g. 39.74" />
+                </div>
+                <div class="field">
+                  <label for="smart-lon">Longitude</label>
+                  <input id="smart-lon" type="number" step="any" min="-180" max="180" inputmode="decimal" placeholder="e.g. -84.64" />
+                </div>
+                <button class="btn btn-small btn-primary" id="smart-manual-save" type="button">Save location</button>
+              </div>
+            </details>
           </div>
 
           <div id="smart-list"></div>
@@ -471,13 +504,12 @@
           <div class="smart-foot">
             <button class="btn btn-small btn-primary" id="smart-add-btn" type="button">+ Add smart schedule</button>
           </div>
-          <p class="smart-note">Smart schedule definitions are remembered on this device and browser only, under your account email. The times they generate live on the Kasa device itself and keep running when this page is closed — for the 14 days each refresh covers.</p>
         </section>
 
         <div id="device-list"></div>
 
         <div class="footer-note">
-          <p><strong>Sunrise &amp; sunset</strong> schedules follow the location set in the Kasa app (Me → Settings → Location and Time), and the device adjusts them itself as the seasons change. <strong>Smart schedules</strong> use the location set above and need a Refresh about once a week.</p>
+          <p>Plain <strong>sunrise &amp; sunset</strong> schedules follow the location in the Kasa app (Me → Settings → Location and Time) and adjust themselves. <strong>Smart schedules</strong> use the location above and need a weekly Refresh.</p>
           <p>Unofficial — not affiliated with TP-Link. Schedules are stored on your devices and keep running when this page is closed. If TP-Link changes its cloud service, this page may stop working until it's updated.</p>
         </div>
       </section>
@@ -600,7 +632,7 @@
     <div class="overlay" id="smart-overlay" hidden>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="smart-form-title">
         <h2 id="smart-form-title">Add a smart schedule</h2>
-        <p class="sheet-sub">Pick a sun time and a fixed time. Each day, whichever the comparison picks is the time that gets written to the device.</p>
+        <p class="sheet-sub">Each day, the earlier or later of the two times wins.</p>
 
         <div class="field">
           <label for="smart-target">Device</label>
@@ -722,7 +754,9 @@
         confirmDeleteSmart: null,
         smartRefreshing: false,
         locationStatusSet: false, // once true, re-renders never overwrite the location status box
-        locationBusy: false
+        locationBusy: false,
+        locationEditorOpen: true, // open until a place is set, then collapses to one line
+        openPreviews: {}          // smart id -> true while its next-7 list is expanded
       };
 
       /* ---------------- small helpers ---------------- */
@@ -1346,9 +1380,9 @@
             html += '<ul class="rules">' + visibleRules.map(function (r) { return ruleHtml(target, r); }).join("") + "</ul>";
           }
           if (generatedCount) {
-            html += '<p class="smart-managed-note">' + generatedCount + " upcoming smart-schedule " +
+            html += '<p class="smart-managed-note">' + generatedCount + " smart-schedule " +
                     (generatedCount === 1 ? "time" : "times") + " on this " + (isOutlet ? "outlet" : "device") +
-                    " — managed in Smart schedules above.</p>";
+                    " — managed above.</p>";
           }
           html += '<div class="target-foot">';
           html += '<button class="btn btn-small btn-primary" data-action="add" data-target="' + esc(target.key) + '">+ Add schedule</button>';
@@ -1757,11 +1791,12 @@
         // Fresh account: let the next render describe its saved location,
         // or show the not-set-yet guidance if it has none.
         state.locationStatusSet = false;
+        state.locationEditorOpen = !state.smart.location;
         var resultsEl = $("place-results");
         if (resultsEl) { resultsEl.innerHTML = ""; resultsEl._places = null; }
         if (!state.smart.location) {
           setLocationStatus("", '<p><span class="loc-status-title">Location not set yet.</span> ' +
-            "Tap “Use my location” and allow location if your browser asks — or search for your city or ZIP above and tap the result. Either way works for Refresh.</p>");
+            "Tap “Use my location”, or search above and tap your place.</p>");
           state.locationStatusSet = false;
         }
       }
@@ -1823,14 +1858,14 @@
         if (!state.smartRefreshing) btn.textContent = "Refresh smart schedules";
         var meta = "";
         if (!smarts.length) {
-          meta = "Add a smart schedule below, then refresh to send its next 14 days to the device.";
+          meta = "Add one below to get started.";
         } else if (state.smart.lastRefreshedAt) {
           var when = new Date(state.smart.lastRefreshedAt);
-          meta = "Last refreshed " + fmtDayLabel(when, now) + " " +
+          meta = "Refreshed " + fmtDayLabel(when, now) + " " +
                  fmtClock(when.getHours() * 60 + when.getMinutes());
-          if (state.smart.coverageThrough) meta += " · covers through " + fmtDateKey(state.smart.coverageThrough);
+          if (state.smart.coverageThrough) meta += " · through " + fmtDateKey(state.smart.coverageThrough);
         } else {
-          meta = "Not refreshed yet — the device doesn't have these times until you refresh.";
+          meta = "Not refreshed yet.";
         }
         $("smart-refresh-meta").textContent = meta;
 
@@ -1843,9 +1878,9 @@
           if (s.dirty || !s.coverageThrough) {
             warnings.push("“" + label + "” hasn't been sent to the device yet — tap Refresh.");
           } else if (s.coverageThrough < localDateKey(now)) {
-            warnings.push("“" + label + "” has run out of covered days — tap Refresh to write the next 14 days.");
+            warnings.push("“" + label + "” has run out of days — tap Refresh.");
           } else if (s.coverageThrough <= soonKey) {
-            warnings.push("“" + label + "” only covers through " + fmtDateKey(s.coverageThrough) + " — refresh soon so it doesn't run out.");
+            warnings.push("“" + label + "” runs out " + fmtDateKey(s.coverageThrough) + " — refresh soon.");
           }
         });
         var warnEl = $("smart-warning");
@@ -1857,17 +1892,14 @@
         // messages live until the user does something else.
         $("smart-location-line").textContent = loc
           ? (loc.label ? "Sun times for " + loc.label
-                       : "Location: " + loc.lat.toFixed(2) + ", " + loc.lon.toFixed(2) +
-                         (loc.source === "manual" ? " (entered by hand)" : " (from this device)")) +
-            (loc.accuracy ? " · accurate to about " + Math.round(loc.accuracy) + " m" : "")
-          : "Location not set yet.";
-        $("smart-change-btn").hidden = !loc;
+                       : "Location " + loc.lat.toFixed(2) + ", " + loc.lon.toFixed(2))
+          : "Location not set — needed for sunrise and sunset.";
+        var changeBtn = $("smart-change-btn");
+        changeBtn.textContent = state.locationEditorOpen ? "Done" : (loc ? "Change" : "Set location");
+        changeBtn.setAttribute("aria-expanded", String(!!state.locationEditorOpen));
+        $("location-editor").hidden = !state.locationEditorOpen;
         if (loc && !state.locationStatusSet) {
-          setLocationStatus("ok",
-            (loc.label ? "Sun times for " + esc(loc.label) + ". " : "Location saved on this device: ") +
-            loc.lat.toFixed(4) + ", " + loc.lon.toFixed(4) +
-            (loc.accuracy ? " (accurate to about " + Math.round(loc.accuracy) + " m)" : "") +
-            ". Refresh uses this — no need to ask again. Tap Change, search above, or use “Use my location” to pick a different place.");
+          setLocationStatus("ok", locationSavedHtml(loc));
         }
         // Keep the always-visible coordinate fields filled with the saved
         // location, unless the user is in the middle of typing new ones.
@@ -1887,7 +1919,7 @@
 
         // List
         if (!smarts.length) {
-          listEl.innerHTML = '<p class="empty-note">No smart schedules yet. Example: porch lights on at the later of 30 min before sunset and 9:00 PM, so they never come on before 9:00 in winter, and follow the late summer sunset.</p>';
+          listEl.innerHTML = '<p class="empty-note">No smart schedules yet.</p>';
           return;
         }
         var html = '<ul class="smart-list">';
@@ -1903,15 +1935,21 @@
           html += "</div>";
           var sub = smartTargetLabel(s) + " · " + smartDaysText(s.days);
           if (!s.enabled) sub += " · Paused";
-          else if (s.coverageThrough && !s.dirty) sub += " · On device through " + fmtDateKey(s.coverageThrough);
-          if (offline) sub += " · Device offline";
-          if (missing) sub += " · Device not on this account anymore";
+          else if (s.coverageThrough && !s.dirty) sub += " · Through " + fmtDateKey(s.coverageThrough);
+          if (offline) sub += " · Offline";
+          if (missing) sub += " · Device not on this account";
           html += '<div class="s-sub">' + esc(sub) + "</div>";
-          if (loc) {
-            html += '<div class="s-sub" style="margin-top:8px;">Next 7 times:</div>' +
-                    '<ul class="preview-grid">' + previewListHtml(s, now) + "</ul>";
-          } else {
-            html += '<div class="s-sub" style="margin-top:8px;">Set your location above to preview the next 7 times.</div>';
+          var next = loc ? nextSmartTriggers(s, loc, now, 1)[0] : null;
+          if (next) {
+            var which = next.bound === "sun" ? smartSunPart(s) : "fixed time";
+            html += '<details class="next-times" data-preview="' + esc(s.id) + '"' +
+                    (state.openPreviews[s.id] ? " open" : "") + ">" +
+                    "<summary>Next: " + esc(fmtDayLabel(next.trigger, now)) + " <strong>" +
+                    esc(fmtClock(next.trigger.getHours() * 60 + next.trigger.getMinutes())) +
+                    "</strong> (" + esc(which) + ")</summary>" +
+                    '<ul class="preview-grid">' + previewListHtml(s, now) + "</ul></details>";
+          } else if (!loc) {
+            html += '<div class="s-sub">Set a location above to preview times.</div>';
           }
           html += '<div class="r-actions">';
           if (state.confirmDeleteSmart === s.id) {
@@ -1941,6 +1979,12 @@
         var el = $("smart-location-status");
         if (!el) return;
         state.locationStatusSet = true;
+        // Anything the user needs to act on reopens the collapsed editor.
+        if (kind === "error" || kind === "waiting") {
+          state.locationEditorOpen = true;
+          var editor = $("location-editor");
+          if (editor) editor.hidden = false;
+        }
         el.className = "location-status" + (kind ? " is-" + kind : "");
         el.innerHTML = html;
       }
@@ -1950,8 +1994,8 @@
           : "Got your location.";
         return '<p><span class="loc-status-title">' + title + "</span> " +
           loc.lat.toFixed(4) + ", " + loc.lon.toFixed(4) +
-          (loc.accuracy ? " (accurate to about " + Math.round(loc.accuracy) + " m)" : "") +
-          " — saved on this device. Sunrise and sunset previews are up to date; tap Refresh to write new times to your devices.</p>";
+          (loc.accuracy ? " (±" + Math.round(loc.accuracy) + " m)" : "") +
+          " — saved on this device. Tap Refresh to write new times.</p>";
       }
       function saveLocation(loc) {
         state.smart.location = loc;
@@ -1960,38 +2004,41 @@
         if (latEl) { delete latEl.dataset.dirty; latEl.value = loc.lat; }
         if (lonEl) { delete lonEl.dataset.dirty; lonEl.value = loc.lon; }
         setLocationStatus("ok", locationSavedHtml(loc));
+        // Collapse to the one-line summary; the line itself confirms the place.
+        state.locationEditorOpen = false;
         renderSmart();
+        toast(loc.label ? "Sun times for " + loc.label + "." : "Location saved.");
         return loc;
       }
       function deniedHtml() {
         return '<p><span class="loc-status-title">Location is turned off for this page.</span> ' +
-          "Your browser declined it without asking again, which is why something flashed and disappeared.</p>" +
-          "<p>To allow it: on Android, tap the lock or tune icon in the address bar, then Permissions (or Site settings) → Location → Allow. " +
-          "On iPhone, tap “aA” in the address bar → Website Settings → Location → Allow; also check Settings → Privacy &amp; Security → Location Services → Safari Websites. " +
-          "Then tap “Use my location” again.</p>" +
-          "<p>You don't have to: search for your city or ZIP above and tap the result instead — that works just as well for sunrise and sunset.</p>";
+          "Your browser declined it without asking again — that's the flash you saw. " +
+          "Searching for your city or ZIP above works just as well.</p>" +
+          "<details><summary>How to allow location</summary>" +
+          "<p><strong>Android:</strong> tap the lock or tune icon in the address bar → Permissions (or Site settings) → Location → Allow.</p>" +
+          "<p><strong>iPhone:</strong> tap “aA” in the address bar → Website Settings → Location → Allow. Also check Settings → Privacy &amp; Security → Location Services → Safari Websites.</p>" +
+          "<p>Then tap “Use my location” again.</p></details>";
       }
       function locationErrorHtml(err) {
         var kind = err && err.locationKind;
         if (kind === "denied") return deniedHtml();
         if (kind === "timeout") {
           return '<p><span class="loc-status-title">Location timed out.</span> ' +
-            "Your device didn't answer in time — this happens indoors. Try again near a window, " +
-            "or search for your city or ZIP above and tap the result instead.</p>";
+            "This happens indoors — try again near a window, or search above.</p>";
         }
         if (kind === "unsupported") {
           return '<p><span class="loc-status-title">This browser doesn\'t offer location.</span> ' +
-            "Search for your city or ZIP above and tap the result instead.</p>";
+            "Search for your city or ZIP above instead.</p>";
         }
         return '<p><span class="loc-status-title">Couldn\'t get your location.</span> ' +
-          "It may be switched off for the whole device. Try again, or search for your city or ZIP above and tap the result instead.</p>";
+          "It may be off for the whole device. Try again, or search above.</p>";
       }
       function locationError(kind) {
         var e = new Error(kind === "denied"
-          ? "Location is turned off for this page — see the location box below for how to allow it, or search for your city or ZIP there."
+          ? "Location is turned off for this page — see below, or search for your city or ZIP."
           : kind === "timeout"
-          ? "Location timed out — see the location box below, or search for your city or ZIP there."
-          : "Couldn't get your location — see the location box below, or search for your city or ZIP there.");
+          ? "Location timed out — see below, or search for your city or ZIP."
+          : "Couldn't get your location — see below, or search for your city or ZIP.");
         e.locationKind = kind;
         return e;
       }
@@ -2023,8 +2070,8 @@
         btn.disabled = true;
         btn.textContent = "Locating…";
         setLocationStatus("waiting",
-          '<p><span class="spinner"></span> <span class="loc-status-title">Asking your browser for your location…</span> ' +
-          "If a permission box appears, tap Allow. This can take a few seconds.</p>");
+          '<p><span class="spinner"></span> <span class="loc-status-title">Asking for your location…</span> ' +
+          "If a permission box appears, tap Allow.</p>");
         var precheck = Promise.resolve(null);
         try {
           if (navigator.permissions && navigator.permissions.query) {
@@ -2069,7 +2116,7 @@
         // them without ever asking the browser for location.
         var typed = typedManualLocation();
         if (typed) return Promise.resolve(saveLocation(typed));
-        setSmartStatus("Asking for your location so sunrise and sunset can be worked out…");
+        setSmartStatus("Asking for your location…");
         return useMyLocation();
       }
 
@@ -2255,9 +2302,8 @@
                   toast("Some smart schedules couldn't be refreshed.");
                 } else {
                   var written = plans.reduce(function (n, p) { return n + (p.plan ? p.plan.addRules.length : 0); }, 0);
-                  setSmartStatus("Done — " + written + " upcoming " + (written === 1 ? "time" : "times") +
-                    " written to your " + (plans.length === 1 ? "device" : "devices") +
-                    ", covering through " + fmtDateKey(state.smart.coverageThrough) +
+                  setSmartStatus("Done — " + written + " " + (written === 1 ? "time" : "times") +
+                    " written, through " + fmtDateKey(state.smart.coverageThrough) +
                     ". Refresh again in about a week.");
                   toast("Smart schedules refreshed.");
                 }
@@ -2316,16 +2362,14 @@
         $("smart-enable-toggle").setAttribute("aria-checked", String(smartForm.enabled));
         var draft = smartDraft();
         var help = smartForm.compare === "later"
-          ? "Whichever comes later: " + smartSunPart(draft) + ", or " + fmtClock(draft.fixedMins) +
-            " — so never earlier than " + fmtClock(draft.fixedMins) + "."
-          : "Whichever comes earlier: " + smartSunPart(draft) + ", or " + fmtClock(draft.fixedMins) +
-            " — so never later than " + fmtClock(draft.fixedMins) + ".";
+          ? "Never earlier than " + fmtClock(draft.fixedMins) + "."
+          : "Never later than " + fmtClock(draft.fixedMins) + ".";
         $("smart-compare-help").textContent = help;
         $("smart-preview-text").textContent =
           smartLine(draft) + " · " + smartDaysText(draft.days) + (draft.enabled ? "" : " · Paused");
         var listHtml = previewListHtml(draft, new Date());
         $("smart-preview-list").innerHTML = listHtml ||
-          '<li>Set your location in Smart schedules to preview the next 7 times.</li>';
+          '<li>Set a location to preview times.</li>';
       }
       function openSmartForm(smart) {
         smartForm.smartId = smart ? smart.id : null;
@@ -2424,8 +2468,8 @@
         saveSmartStore();
         closeSmartForm();
         renderSmart();
-        toast(existing ? "Smart schedule saved — tap Refresh to update the device."
-                       : "Smart schedule added — tap Refresh to send it to the device.");
+        toast(existing ? "Saved — tap Refresh to update the device."
+                       : "Added — tap Refresh to send it to the device.");
         if (existing && oldTargetKey && oldTargetKey !== draft.targetKey) {
           // Clean up generated times left on the old device.
           deleteGeneratedRules(oldTargetKey, draft.id).catch(function () {
@@ -2449,7 +2493,7 @@
             toast("Paused here. Its upcoming times stay on the device until you refresh with it online, or they run out.");
           });
         } else {
-          toast("Smart schedule resumed — tap Refresh to send its times to the device.");
+          toast("Resumed — tap Refresh to send its times.");
         }
       }
       function deleteSmart(smart) {
@@ -2548,6 +2592,8 @@
         state.smart = { smarts: [], location: null, lastRefreshedAt: null, coverageThrough: null };
         state.smartLoadedFor = null;
         state.confirmDeleteSmart = null;
+        state.locationEditorOpen = true;
+        state.openPreviews = {};
         clearStored();
         $("email").value = "";
         $("password").value = "";
@@ -2614,12 +2660,16 @@
         useMyLocation().catch(function () { /* status box already explains */ });
       });
       $("smart-change-btn").addEventListener("click", function () {
+        state.locationEditorOpen = !state.locationEditorOpen;
+        if (!state.locationEditorOpen) { renderSmart(); return; }
         var input = $("place-search-input");
-        setLocationStatus("", '<p><span class="loc-status-title">Pick a different place.</span> ' +
-          "Search for a city or ZIP and tap the result, or tap “Use my location”. " +
-          "Your current place stays saved until you pick a new one.</p>");
+        if (state.smart.location) {
+          setLocationStatus("", '<p><span class="loc-status-title">Pick a different place.</span> ' +
+            "Your current place stays saved until you pick a new one.</p>");
+        }
         input.value = "";
         $("place-results").innerHTML = "";
+        renderSmart();
         input.focus();
         if (input.scrollIntoView) input.scrollIntoView({ block: "center" });
       });
@@ -2629,7 +2679,7 @@
         var resultsEl = $("place-results");
         var btn = $("place-search-btn");
         if (q.length < 2) {
-          setLocationStatus("error", '<p><span class="loc-status-title">Type a city or ZIP first</span> — for example “Eaton, OH” or “45320” — then tap Search.</p>');
+          setLocationStatus("error", '<p><span class="loc-status-title">Type a city or ZIP first</span> — e.g. “Eaton, OH” or “45320”.</p>');
           return;
         }
         btn.disabled = true;
@@ -2641,12 +2691,11 @@
           if (!results.length) {
             setLocationStatus("error",
               '<p><span class="loc-status-title">No place found for “' + esc(q) + '”.</span> ' +
-              "Check the spelling, try adding the state (“Eaton, OH”), or try a ZIP code. " +
-              "You can also tap “Use my location”.</p>");
+              "Try adding the state (“Eaton, OH”) or a ZIP, or tap “Use my location”.</p>");
             return;
           }
           setLocationStatus("",
-            '<p><span class="loc-status-title">Tap your place below</span> to use its sunrise and sunset times.</p>');
+            '<p><span class="loc-status-title">Tap your place below.</span></p>');
           resultsEl.innerHTML = results.map(function (r, i) {
             return '<li><button type="button" class="place-result" data-place="' + i + '">' +
               esc(r.label) +
@@ -2657,7 +2706,7 @@
         }).catch(function () {
           setLocationStatus("error",
             '<p><span class="loc-status-title">Place search didn\'t work.</span> ' +
-            "Check your internet connection and try again, or tap “Use my location”.</p>");
+            "Check your connection and try again, or tap “Use my location”.</p>");
         }).then(function () {
           btn.disabled = false;
           btn.textContent = "Search";
@@ -2678,11 +2727,9 @@
           updatedAt: Date.now()
         });
       });
-      $("smart-manual-btn").addEventListener("click", function () {
-        var box = $("smart-manual");
-        box.hidden = !box.hidden;
-        this.setAttribute("aria-expanded", String(!box.hidden));
-        if (!box.hidden && state.smart.location) {
+      $("smart-manual-details").addEventListener("toggle", function () {
+        if (this.open && state.smart.location &&
+            !$("smart-lat").dataset.dirty && !$("smart-lon").dataset.dirty) {
           $("smart-lat").value = state.smart.location.lat;
           $("smart-lon").value = state.smart.location.lon;
         }
@@ -2696,13 +2743,20 @@
             !isFinite(lat) || !isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
           setLocationStatus("error",
             '<p><span class="loc-status-title">Those coordinates don\'t look right.</span> ' +
-            "Enter a latitude between -90 and 90 and a longitude between -180 and 180. " +
-            "West longitudes are negative (Ohio is about -84.6).</p>");
+            "Latitude -90 to 90, longitude -180 to 180 (Ohio is about -84.6).</p>");
           return;
         }
         saveLocation({ lat: lat, lon: lon, label: "", source: "manual", updatedAt: Date.now() });
       });
       $("smart-list").addEventListener("click", function (ev) {
+        var summary = ev.target.closest(".next-times > summary");
+        if (summary) {
+          var details = summary.parentElement;
+          // The click flips `open` after this handler; record where it lands
+          // so re-renders don't collapse a preview the user just opened.
+          state.openPreviews[details.getAttribute("data-preview")] = !details.open;
+          return;
+        }
         var btn = ev.target.closest("[data-smart-action]");
         if (!btn) return;
         if (state.smartRefreshing) { toast("Wait for the refresh to finish first."); return; }
