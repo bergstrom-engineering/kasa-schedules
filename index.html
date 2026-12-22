@@ -4,12 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="icon-192.png" />
-    <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#dfe7f5" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16233f" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Kasa" />
-    <meta name="theme-color" content="#0d1526" />
+    <link rel="icon" href="data:," />
     <title>Kasa Schedules</title>
     <style>
       :root {
@@ -273,6 +275,53 @@
         text-align: center;
       }
       @media (prefers-color-scheme: dark) { .toast { background: #eef2fa; color: #17233b; } }
+
+      /* ---------- smart schedules ---------- */
+      .smart-card { padding: 18px; }
+      .smart-card h2 { margin: 0; font-size: 1.25rem; letter-spacing: -0.01em; }
+      .smart-intro { color: var(--ink-2); margin: 4px 0 14px; font-size: 0.95rem; }
+      .smart-refresh-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+      .smart-refresh-row .btn-primary { flex: 1 1 220px; min-height: 52px; font-size: 1.02rem; }
+      .smart-meta { color: var(--ink-2); font-size: 0.9rem; flex: 1 1 200px; }
+      .smart-warning {
+        background: var(--warn-soft); border: 1px solid var(--line); border-radius: 12px;
+        padding: 11px 14px; margin: 12px 0 0; font-size: 0.94rem;
+      }
+      .smart-status { color: var(--ink-2); font-size: 0.92rem; margin: 10px 2px 0; }
+      .smart-status:empty { display: none; }
+      .location-row {
+        display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
+        border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px;
+      }
+      .location-row .loc-text { flex: 1 1 230px; font-size: 0.94rem; }
+      .location-row .loc-text .loc-sub { color: var(--ink-2); font-size: 0.88rem; display: block; margin-top: 2px; }
+      .manual-loc { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
+      .manual-loc .field { flex: 1 1 130px; margin: 0; }
+      .smart-list { list-style: none; margin: 6px 0 0; padding: 0; }
+      .smart-item { display: flex; gap: 12px; align-items: flex-start; padding: 15px 2px; border-bottom: 1px solid var(--line); }
+      .smart-item:last-child { border-bottom: 0; }
+      .smart-item .s-main { flex: 1; min-width: 0; }
+      .smart-item .s-name { font-weight: 700; overflow-wrap: anywhere; }
+      .smart-item .s-line { font-size: 1.02rem; margin-top: 1px; }
+      .smart-item.disabled .s-line, .smart-item.disabled .s-name { color: var(--ink-2); }
+      .smart-item .s-sub { color: var(--ink-2); font-size: 0.9rem; margin-top: 2px; }
+      .smart-tag {
+        display: inline-block; font-size: 0.76rem; font-weight: 700; padding: 2px 8px;
+        border-radius: 999px; background: var(--on-soft); color: var(--on);
+        vertical-align: 2px; margin-left: 6px; white-space: nowrap;
+      }
+      .needs-tag { background: var(--warn-soft); color: var(--accent); }
+      .preview-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+        gap: 5px 14px; margin: 10px 0 2px; padding: 0; list-style: none;
+        font-size: 0.9rem; color: var(--ink-2);
+      }
+      .preview-grid strong { color: var(--ink); font-weight: 700; }
+      .smart-item .r-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .smart-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .smart-note { color: var(--ink-2); font-size: 0.88rem; margin: 14px 2px 0; }
+      .smart-managed-note { color: var(--ink-2); font-size: 0.9rem; padding: 10px 2px 2px; margin: 0; }
+      .compare-help { color: var(--ink-2); font-size: 0.9rem; margin: 8px 2px 0; }
     </style>
   </head>
   <body>
@@ -348,10 +397,50 @@
         </div>
 
         <div id="app-notice"></div>
+
+        <section class="device smart-card" id="smart-card" aria-labelledby="smart-title">
+          <h2 id="smart-title">Smart schedules</h2>
+          <p class="smart-intro">For times a plain schedule can't express — like lights on at the later of 30 min before sunset and 9:00 PM (never earlier than 9:00), or off at the earlier of 30 min after sunrise and 7:00 AM. This page works out the next 14 days and writes them to the device as one-time times. Come back about once a week and tap Refresh so the shifting sun times stay right.</p>
+
+          <div class="smart-refresh-row">
+            <button class="btn btn-primary" id="smart-refresh-btn" type="button">Refresh smart schedules</button>
+            <span class="smart-meta" id="smart-refresh-meta"></span>
+          </div>
+          <div class="smart-warning" id="smart-warning" hidden></div>
+          <p class="smart-status" id="smart-status" aria-live="polite"></p>
+
+          <div class="location-row">
+            <span class="loc-text">
+              <span id="smart-location-line">Location not set yet.</span>
+              <span class="loc-sub">Needed to work out sunrise and sunset for the next 14 days. It stays on this device — only the resulting times are sent to your Kasa devices. Times use this browser's time zone, so refresh from your home time zone.</span>
+            </span>
+            <button class="btn btn-small" id="smart-geo-btn" type="button">Use my location</button>
+            <button class="btn btn-small" id="smart-manual-btn" type="button" aria-expanded="false">Enter coordinates</button>
+          </div>
+          <div class="manual-loc" id="smart-manual" hidden>
+            <div class="field">
+              <label for="smart-lat">Latitude</label>
+              <input id="smart-lat" type="number" step="any" min="-90" max="90" inputmode="decimal" placeholder="e.g. 39.74" />
+            </div>
+            <div class="field">
+              <label for="smart-lon">Longitude</label>
+              <input id="smart-lon" type="number" step="any" min="-180" max="180" inputmode="decimal" placeholder="e.g. -84.64" />
+            </div>
+            <button class="btn btn-small btn-primary" id="smart-manual-save" type="button">Save location</button>
+          </div>
+
+          <div id="smart-list"></div>
+
+          <div class="smart-foot">
+            <button class="btn btn-small btn-primary" id="smart-add-btn" type="button">+ Add smart schedule</button>
+          </div>
+          <p class="smart-note">Smart schedule definitions are remembered on this device and browser only, under your account email. The times they generate live on the Kasa device itself and keep running when this page is closed — for the 14 days each refresh covers.</p>
+        </section>
+
         <div id="device-list"></div>
 
         <div class="footer-note">
-          <p><strong>Sunrise &amp; sunset</strong> follow the location set in the Kasa app (Me → Settings → Location and Time), and the device adjusts them itself as the seasons change.</p>
+          <p><strong>Sunrise &amp; sunset</strong> schedules follow the location set in the Kasa app (Me → Settings → Location and Time), and the device adjusts them itself as the seasons change. <strong>Smart schedules</strong> use the location set above and need a Refresh about once a week.</p>
           <p>Unofficial — not affiliated with TP-Link. Schedules are stored on your devices and keep running when this page is closed. If TP-Link changes its cloud service, this page may stop working until it's updated.</p>
         </div>
       </section>
@@ -470,6 +559,87 @@
       </div>
     </div>
 
+    <!-- ============ SMART SCHEDULE FORM ============ -->
+    <div class="overlay" id="smart-overlay" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="smart-form-title">
+        <h2 id="smart-form-title">Add a smart schedule</h2>
+        <p class="sheet-sub">Pick a sun time and a fixed time. Each day, whichever the comparison picks is the time that gets written to the device.</p>
+
+        <div class="field">
+          <label for="smart-target">Device</label>
+          <select id="smart-target"></select>
+        </div>
+
+        <span class="seg-label" id="lbl-smart-action">What should happen?</span>
+        <div class="seg" id="seg-smart-action" role="group" aria-labelledby="lbl-smart-action">
+          <button type="button" data-val="1">Turn on</button>
+          <button type="button" data-val="0">Turn off</button>
+        </div>
+
+        <span class="seg-label" id="lbl-smart-sun">Sun time</span>
+        <div class="seg" id="seg-smart-sun" role="group" aria-labelledby="lbl-smart-sun">
+          <button type="button" data-val="1">Sunrise</button>
+          <button type="button" data-val="2">Sunset</button>
+        </div>
+
+        <span class="seg-label">How far from <span class="smart-sun-word">sunset</span>?</span>
+        <div class="offset-row">
+          <div class="mins"><input id="smart-offset-mins" type="number" min="0" max="359" step="1" value="30" inputmode="numeric" aria-label="Offset minutes" /></div>
+          <div class="seg" id="seg-smart-offset-dir" role="group" aria-label="Before or after">
+            <button type="button" data-val="-1">min before</button>
+            <button type="button" data-val="1">min after</button>
+          </div>
+        </div>
+
+        <span class="seg-label" id="lbl-smart-compare">Compare with a fixed time</span>
+        <div class="seg" id="seg-smart-compare" role="group" aria-labelledby="lbl-smart-compare">
+          <button type="button" data-val="later">Later of the two</button>
+          <button type="button" data-val="earlier">Earlier of the two</button>
+        </div>
+        <div class="field" style="margin-top:14px;">
+          <label for="smart-fixed-time">Fixed time</label>
+          <input id="smart-fixed-time" type="time" value="21:00" />
+        </div>
+        <p class="compare-help" id="smart-compare-help"></p>
+
+        <div class="field" style="margin-top:18px;">
+          <label for="smart-repeat-select">Repeat</label>
+          <select id="smart-repeat-select">
+            <option value="daily">Every day</option>
+            <option value="weekdays">Weekdays (Mon–Fri)</option>
+            <option value="weekends">Weekends (Sat–Sun)</option>
+            <option value="custom">Certain days…</option>
+          </select>
+        </div>
+        <div class="days-row" id="smart-days-row" role="group" aria-label="Days of the week"></div>
+
+        <div class="field" style="margin-top:18px;">
+          <label for="smart-name">Name (optional)</label>
+          <input id="smart-name" type="text" placeholder="e.g. Porch lights, not before 9" maxlength="40" />
+        </div>
+
+        <div class="switch-row">
+          <div class="s-text">
+            <div class="s-title">Smart schedule is on</div>
+            <div class="s-sub">Turn off to keep it but pause it.</div>
+          </div>
+          <button class="switch" id="smart-enable-toggle" type="button" role="switch" aria-checked="true" aria-label="Smart schedule is on"></button>
+        </div>
+
+        <div class="preview-line" aria-live="polite">
+          <span class="p-label">This smart schedule</span>
+          <span id="smart-preview-text"></span>
+          <ul class="preview-grid" id="smart-preview-list"></ul>
+        </div>
+
+        <p class="form-error" id="smart-form-error" hidden></p>
+        <div class="sheet-actions">
+          <button class="btn" id="smart-form-cancel" type="button">Cancel</button>
+          <button class="btn btn-primary" id="smart-form-save" type="button">Add smart schedule</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ============ COPY ============ -->
     <div class="overlay" id="copy-overlay" hidden>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="copy-title">
@@ -509,7 +679,11 @@
         collapsed: {},        // deviceId -> true
         confirmDelete: null,  // "targetKey|ruleId"
         search: "",
-        loadingDevices: false
+        loadingDevices: false,
+        smart: { smarts: [], location: null, lastRefreshedAt: null, coverageThrough: null },
+        smartLoadedFor: null,
+        confirmDeleteSmart: null,
+        smartRefreshing: false
       };
 
       /* ---------------- small helpers ---------------- */
@@ -598,6 +772,150 @@
           : (rule.smin || 0);
         return base;
       }
+
+      /* ================= smart schedules: pure logic =================
+         No DOM in this block, so it can be extracted and unit-tested.
+         A smart schedule: { id, targetKey, targetLabel, action (1 on / 0 off),
+           sunEvent (1 sunrise / 2 sunset), offset (signed minutes from the sun
+           event), compare ("later" | "earlier"), fixedMins (minutes past
+           midnight), days [Sun..Sat of 0/1], enabled, name, dirty,
+           lastRefreshedAt, coverageThrough } */
+      // smart-logic:start
+      function sunTimesForDay(day, lat, lon) {
+        // Standard NOAA/SunCalc solar position math. Returns the sunrise and
+        // sunset instants (Date objects) for the given local calendar day,
+        // or nulls during polar day/night.
+        var rad = Math.PI / 180, dayMs = 86400000, J1970 = 2440588, J2000 = 2451545;
+        var noon = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12);
+        var lw = rad * -lon, phi = rad * lat;
+        var d = noon.valueOf() / dayMs - 0.5 + J1970 - J2000;
+        var n = Math.round(d - 0.0009 - lw / (2 * Math.PI));
+        var ds = 0.0009 + lw / (2 * Math.PI) + n;               // approx solar transit
+        var M = rad * (357.5291 + 0.98560028 * ds);             // solar mean anomaly
+        var C = rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+        var L = M + C + rad * 102.9372 + Math.PI;               // ecliptic longitude
+        var dec = Math.asin(Math.sin(rad * 23.4397) * Math.sin(L)); // declination
+        var Jnoon = J2000 + ds + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+        var cosH = (Math.sin(rad * -0.833) - Math.sin(phi) * Math.sin(dec)) /
+                   (Math.cos(phi) * Math.cos(dec));
+        if (cosH < -1 || cosH > 1) return { sunrise: null, sunset: null };
+        var w = Math.acos(cosH);                                // hour angle
+        var a = 0.0009 + (w + lw) / (2 * Math.PI) + n;
+        var Jset = J2000 + a + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+        var Jrise = Jnoon - (Jset - Jnoon);
+        function fromJ(j) { return new Date((j + 0.5 - J1970) * dayMs); }
+        return { sunrise: fromJ(Jrise), sunset: fromJ(Jset) };
+      }
+      function smartSunPart(smart) {
+        var word = smart.sunEvent === 1 ? "sunrise" : "sunset";
+        if (!smart.offset) return word;
+        return Math.abs(smart.offset) + " min " + (smart.offset < 0 ? "before " : "after ") + word;
+      }
+      function smartDaysText(days) {
+        var on = [];
+        for (var i = 0; i < 7; i++) if (days[i]) on.push(i);
+        if (on.length === 7) return "Every day";
+        if (on.length === 0) return "No days chosen";
+        var key = on.join(",");
+        if (key === "1,2,3,4,5") return "Weekdays";
+        if (key === "0,6") return "Weekends";
+        var order = [1, 2, 3, 4, 5, 6, 0];
+        return order.filter(function (i) { return days[i]; })
+                    .map(function (i) { return DAY_SHORT[i]; }).join(" · ");
+      }
+      function smartLine(smart) {
+        return (smart.action === 1 ? "On" : "Off") + " at the " + smart.compare + " of " +
+               smartSunPart(smart) + " and " + fmtClock(smart.fixedMins);
+      }
+      function computeSmartTrigger(smart, day, lat, lon) {
+        var times = sunTimesForDay(day, lat, lon);
+        var event = smart.sunEvent === 1 ? times.sunrise : times.sunset;
+        if (!event) return null;
+        // Round the sun-based time to the nearest minute: device rules are
+        // minute-granular, and the preview should match what gets written.
+        var sunTrigger = new Date(Math.round((event.getTime() + smart.offset * 60000) / 60000) * 60000);
+        var fixed = new Date(day.getFullYear(), day.getMonth(), day.getDate(),
+                             Math.floor(smart.fixedMins / 60), smart.fixedMins % 60);
+        var sunWins = smart.compare === "later" ? sunTrigger >= fixed : sunTrigger <= fixed;
+        return {
+          trigger: sunWins ? sunTrigger : fixed,
+          bound: sunWins ? "sun" : "fixed",
+          sunEventTime: event,
+          sunTrigger: sunTrigger,
+          fixed: fixed
+        };
+      }
+      function nextSmartTriggers(smart, loc, now, count) {
+        var out = [];
+        if (!loc) return out;
+        for (var i = 0; i < 120 && out.length < count; i++) {
+          var day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+          if (!smart.days[day.getDay()]) continue;
+          var t = computeSmartTrigger(smart, day, loc.lat, loc.lon);
+          if (t && t.trigger > now) out.push(t);
+        }
+        return out;
+      }
+      function smartMarker(smart) { return "KS-" + smart.id + " "; }
+      function generatedRuleName(smart) {
+        return (smartMarker(smart) + (smart.name || "Smart schedule")).slice(0, 48);
+      }
+      function smartIdFromRuleName(name) {
+        var m = /^KS-([A-Z0-9]{6,10})\b/.exec(String(name || ""));
+        return m ? m[1] : null;
+      }
+      function localDateKey(d) {
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") +
+               "-" + String(d.getDate()).padStart(2, "0");
+      }
+      // Plan one smart schedule's refresh: which existing device rules are
+      // this schedule's own generated rules (safe to delete), and which
+      // one-time rules to write for the next `daysAhead` days.
+      function planSmartRefresh(smart, loc, now, existingRules, daysAhead) {
+        daysAhead = daysAhead || 14;
+        var deleteIds = (existingRules || []).filter(function (r) {
+          return smartIdFromRuleName(r.name) === smart.id;
+        }).map(function (r) { return r.id; });
+        var addRules = [], triggers = [];
+        var throughDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysAhead - 1);
+        if (smart.enabled && loc) {
+          for (var i = 0; i < daysAhead; i++) {
+            var day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+            if (!smart.days[day.getDay()]) continue;
+            var t = computeSmartTrigger(smart, day, loc.lat, loc.lon);
+            if (!t) continue;
+            // Skip times already past (or too close for the device to catch).
+            if (t.trigger.getTime() <= now.getTime() + 30000) continue;
+            // Match the one-time rule shape the rest of this page sends:
+            // repeat 0 with a specific date; wday all-ones.
+            var wday = [1, 1, 1, 1, 1, 1, 1];
+            addRules.push({
+              name: generatedRuleName(smart),
+              sact: smart.action,
+              stime_opt: 0,
+              smin: t.trigger.getHours() * 60 + t.trigger.getMinutes(),
+              repeat: 0,
+              wday: wday,
+              enable: 1,
+              etime_opt: -1,
+              emin: 0,
+              eact: -1,
+              year: day.getFullYear(),
+              month: day.getMonth() + 1,
+              day: day.getDate(),
+              force: 1
+            });
+            triggers.push(t);
+          }
+        }
+        return {
+          deleteIds: deleteIds,
+          addRules: addRules,
+          triggers: triggers,
+          coverageThrough: smart.enabled ? localDateKey(throughDay) : null
+        };
+      }
+      // smart-logic:end
 
       /* ---------------- TP-Link cloud ---------------- */
       function ApiError(message, code) {
@@ -716,6 +1034,8 @@
         $("login-view").hidden = true;
         $("app-view").hidden = false;
         $("account-line").textContent = state.email ? "Signed in as " + state.email : "";
+        if (state.email && state.smartLoadedFor !== state.email.toLowerCase()) loadSmartStore();
+        renderSmart();
       }
 
       /* ---------------- devices & targets ---------------- */
@@ -855,6 +1175,7 @@
         state.loadingDevices = true;
         $("app-notice").innerHTML = "";
         $("device-list").innerHTML = '<p class="loading-line"><span class="spinner"></span> Loading your devices…</p>';
+        renderSmart();
         var url = CLOUD + "/?token=" + encodeURIComponent(state.token);
         return postJson(url, { method: "getDeviceList" }).then(function (data) {
           var result = checkCloud(data);
@@ -873,6 +1194,7 @@
               '<div class="device"><div class="device-body" style="border-top:0;">' +
               '<p class="empty-note" style="padding-top:16px;">No devices on this TP-Link account yet. Add one in the Kasa app first, then come back and tap Refresh.</p>' +
               "</div></div>";
+            renderSmart();
             return;
           }
           renderList();
@@ -885,7 +1207,7 @@
             return loadDevice(device).catch(function () {}).then(next);
           };
           for (var i = 0; i < Math.min(4, queue.length); i++) workers.push(next());
-          return Promise.all(workers);
+          return Promise.all(workers).then(function () { renderSmart(); });
         });
       }
 
@@ -928,6 +1250,7 @@
         html += '<div class="r-main">';
         html += '<div class="r-line"><strong>' + esc(ruleLine(rule)) + "</strong>";
         if (isSunRule(rule)) html += '<span class="sun-tag">follows the sun</span>';
+        if (smartIdFromRuleName(rule.name)) html += '<span class="smart-tag">smart</span>';
         html += "</div>";
         html += '<div class="r-sub">' + esc(daysText(rule)) +
                 (rule.enable ? "" : " · Paused") +
@@ -971,10 +1294,22 @@
             html += '<div class="paused-banner"><span><strong>All schedules are paused on this ' + (isOutlet ? "outlet" : "device") + ".</strong> They won't run until you resume them.</span>" +
                     '<button class="btn btn-small btn-primary" data-action="overall" data-enable="1" data-target="' + esc(target.key) + '"' + (target.busy ? " disabled" : "") + ">Resume schedules</button></div>";
           }
-          if (!target.rules.length) {
+          var knownSmart = {};
+          state.smart.smarts.forEach(function (s) { knownSmart[s.id] = true; });
+          var visibleRules = target.rules.filter(function (r) {
+            var sid = smartIdFromRuleName(r.name);
+            return !(sid && knownSmart[sid]);
+          });
+          var generatedCount = target.rules.length - visibleRules.length;
+          if (!visibleRules.length && !generatedCount) {
             html += '<p class="empty-note">No schedules yet. Add one — for example, on at sunset and off at 11:00 PM.</p>';
-          } else {
-            html += '<ul class="rules">' + target.rules.map(function (r) { return ruleHtml(target, r); }).join("") + "</ul>";
+          } else if (visibleRules.length) {
+            html += '<ul class="rules">' + visibleRules.map(function (r) { return ruleHtml(target, r); }).join("") + "</ul>";
+          }
+          if (generatedCount) {
+            html += '<p class="smart-managed-note">' + generatedCount + " upcoming smart-schedule " +
+                    (generatedCount === 1 ? "time" : "times") + " on this " + (isOutlet ? "outlet" : "device") +
+                    " — managed in Smart schedules above.</p>";
           }
           html += '<div class="target-foot">';
           html += '<button class="btn btn-small btn-primary" data-action="add" data-target="' + esc(target.key) + '">+ Add schedule</button>';
@@ -993,8 +1328,15 @@
         if (!isOnline(device)) parts.push("Offline");
         else if (targets.length > 1) parts.push(targets.length + " outlets");
         var total = 0, known = true;
+        var knownSmart = {};
+        state.smart.smarts.forEach(function (s) { knownSmart[s.id] = true; });
         targets.forEach(function (t) {
-          if (t.rules) total += t.rules.length; else known = false;
+          if (t.rules) {
+            total += t.rules.filter(function (r) {
+              var sid = smartIdFromRuleName(r.name);
+              return !(sid && knownSmart[sid]);
+            }).length;
+          } else known = false;
         });
         if (known && isOnline(device)) {
           parts.push(total === 0 ? "No schedules" : total + (total === 1 ? " schedule" : " schedules"));
@@ -1103,7 +1445,7 @@
       function setSeg(id, val) {
         var seg = $(id);
         Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
-          b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-val")) === val));
+          b.setAttribute("aria-pressed", String(b.getAttribute("data-val") === String(val)));
         });
       }
       function buildDaysRow() {
@@ -1354,6 +1696,541 @@
         });
       }
 
+      /* ---------------- smart schedules: storage ---------------- */
+      function smartStoreKey() { return "kasa-smart:" + (state.email || "").toLowerCase(); }
+      function loadSmartStore() {
+        state.smart = { smarts: [], location: null, lastRefreshedAt: null, coverageThrough: null };
+        state.smartLoadedFor = (state.email || "").toLowerCase();
+        try {
+          var raw = localStorage.getItem(smartStoreKey());
+          if (raw) {
+            var data = JSON.parse(raw);
+            if (data && Array.isArray(data.smarts)) state.smart.smarts = data.smarts;
+            if (data && data.location && isFinite(data.location.lat) && isFinite(data.location.lon)) {
+              state.smart.location = data.location;
+            }
+            if (data) {
+              state.smart.lastRefreshedAt = data.lastRefreshedAt || null;
+              state.smart.coverageThrough = data.coverageThrough || null;
+            }
+          }
+        } catch (e) { /* storage unavailable — smart schedules just won't persist */ }
+      }
+      function saveSmartStore() {
+        if (!state.email) return;
+        try { localStorage.setItem(smartStoreKey(), JSON.stringify(state.smart)); } catch (e) {}
+      }
+      function newSmartId() {
+        var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", id = "";
+        for (var i = 0; i < 8; i++) id += chars[Math.floor(Math.random() * chars.length)];
+        return id;
+      }
+      function findSmart(id) {
+        return state.smart.smarts.filter(function (s) { return s.id === id; })[0];
+      }
+      function smartTargetLabel(smart) {
+        var t = state.targets[smart.targetKey];
+        if (t) return (t.device.alias || "Device") + (t.childId ? " · " + t.label : "");
+        return smart.targetLabel || "Device not found";
+      }
+
+      /* ---------------- smart schedules: rendering ---------------- */
+      function fmtDayLabel(d, now) {
+        var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        var that = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        var diff = Math.round((that - today) / 86400000);
+        if (diff === 0) return "Today";
+        if (diff === 1) return "Tomorrow";
+        return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      }
+      function fmtDateKey(key) {
+        if (!key) return "";
+        var p = key.split("-");
+        return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+          .toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      }
+      function previewListHtml(smart, now) {
+        var loc = state.smart.location;
+        if (!loc) return "";
+        var next = nextSmartTriggers(smart, loc, now, 7);
+        if (!next.length) return "";
+        return next.map(function (t) {
+          var which = t.bound === "sun" ? smartSunPart(smart) : "fixed time";
+          return "<li>" + esc(fmtDayLabel(t.trigger, now)) + " · <strong>" +
+                 esc(fmtClock(t.trigger.getHours() * 60 + t.trigger.getMinutes())) +
+                 "</strong> (" + esc(which) + ")</li>";
+        }).join("");
+      }
+      function renderSmart() {
+        var listEl = $("smart-list");
+        if (!listEl) return;
+        var now = new Date();
+        var smarts = state.smart.smarts;
+        var loc = state.smart.location;
+
+        // Refresh button + meta
+        var btn = $("smart-refresh-btn");
+        btn.disabled = state.smartRefreshing || !smarts.length;
+        if (!state.smartRefreshing) btn.textContent = "Refresh smart schedules";
+        var meta = "";
+        if (!smarts.length) {
+          meta = "Add a smart schedule below, then refresh to send its next 14 days to the device.";
+        } else if (state.smart.lastRefreshedAt) {
+          var when = new Date(state.smart.lastRefreshedAt);
+          meta = "Last refreshed " + fmtDayLabel(when, now) + " " +
+                 fmtClock(when.getHours() * 60 + when.getMinutes());
+          if (state.smart.coverageThrough) meta += " · covers through " + fmtDateKey(state.smart.coverageThrough);
+        } else {
+          meta = "Not refreshed yet — the device doesn't have these times until you refresh.";
+        }
+        $("smart-refresh-meta").textContent = meta;
+
+        // Overdue / needs-attention warning
+        var warnings = [];
+        var soonKey = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2));
+        smarts.forEach(function (s) {
+          if (!s.enabled) return;
+          var label = s.name || smartLine(s);
+          if (s.dirty || !s.coverageThrough) {
+            warnings.push("“" + label + "” hasn't been sent to the device yet — tap Refresh.");
+          } else if (s.coverageThrough < localDateKey(now)) {
+            warnings.push("“" + label + "” has run out of covered days — tap Refresh to write the next 14 days.");
+          } else if (s.coverageThrough <= soonKey) {
+            warnings.push("“" + label + "” only covers through " + fmtDateKey(s.coverageThrough) + " — refresh soon so it doesn't run out.");
+          }
+        });
+        var warnEl = $("smart-warning");
+        warnEl.hidden = !warnings.length;
+        warnEl.innerHTML = warnings.map(function (w) { return "<div>" + esc(w) + "</div>"; }).join("");
+
+        // Location line
+        $("smart-location-line").textContent = loc
+          ? "Location: " + loc.lat.toFixed(2) + ", " + loc.lon.toFixed(2) +
+            (loc.source === "manual" ? " (entered by hand)" : " (from this device)")
+          : "Location not set yet.";
+
+        // Add button availability
+        var anyOnline = state.targetOrder.some(function (k) {
+          return state.targets[k] && isOnline(state.targets[k].device);
+        });
+        $("smart-add-btn").disabled = !anyOnline;
+        $("smart-add-btn").textContent = anyOnline ? "+ Add smart schedule" : "Add smart schedule (waiting for devices…)";
+
+        // List
+        if (!smarts.length) {
+          listEl.innerHTML = '<p class="empty-note">No smart schedules yet. Example: porch lights on at the later of 30 min before sunset and 9:00 PM, so they never come on before 9:00 in winter, and follow the late summer sunset.</p>';
+          return;
+        }
+        var html = '<ul class="smart-list">';
+        smarts.forEach(function (s) {
+          var target = state.targets[s.targetKey];
+          var offline = target && !isOnline(target.device);
+          var missing = state.devices.length && !target;
+          html += '<li class="smart-item' + (s.enabled ? "" : " disabled") + '">';
+          html += '<div class="s-main">';
+          if (s.name) html += '<div class="s-name">' + esc(s.name) + "</div>";
+          html += '<div class="s-line"><strong>' + esc(smartLine(s)) + "</strong>";
+          if (s.enabled && (s.dirty || !s.coverageThrough)) html += '<span class="smart-tag needs-tag">needs refresh</span>';
+          html += "</div>";
+          var sub = smartTargetLabel(s) + " · " + smartDaysText(s.days);
+          if (!s.enabled) sub += " · Paused";
+          else if (s.coverageThrough && !s.dirty) sub += " · On device through " + fmtDateKey(s.coverageThrough);
+          if (offline) sub += " · Device offline";
+          if (missing) sub += " · Device not on this account anymore";
+          html += '<div class="s-sub">' + esc(sub) + "</div>";
+          if (loc) {
+            html += '<div class="s-sub" style="margin-top:8px;">Next 7 times:</div>' +
+                    '<ul class="preview-grid">' + previewListHtml(s, now) + "</ul>";
+          } else {
+            html += '<div class="s-sub" style="margin-top:8px;">Set your location above to preview the next 7 times.</div>';
+          }
+          html += '<div class="r-actions">';
+          if (state.confirmDeleteSmart === s.id) {
+            html += '<button class="btn btn-small btn-danger" data-smart-action="delete-confirm" data-smart="' + esc(s.id) + '">Yes, delete it</button>';
+            html += '<button class="btn btn-small" data-smart-action="delete-cancel">Keep it</button>';
+          } else {
+            html += '<button class="btn btn-small" data-smart-action="edit" data-smart="' + esc(s.id) + '">Edit</button>';
+            html += '<button class="btn btn-small btn-quiet" data-smart-action="delete" data-smart="' + esc(s.id) + '">Delete</button>';
+          }
+          html += "</div></div>";
+          html += '<button class="switch" role="switch" aria-checked="' + (s.enabled ? "true" : "false") + '"' +
+                  ' aria-label="' + esc((s.enabled ? "Pause: " : "Resume: ") + smartLine(s)) + '"' +
+                  ' data-smart-action="toggle" data-smart="' + esc(s.id) + '"></button>';
+          html += "</li>";
+        });
+        html += "</ul>";
+        listEl.innerHTML = html;
+      }
+      function setSmartStatus(msg) { $("smart-status").textContent = msg || ""; }
+
+      /* ---------------- smart schedules: location ---------------- */
+      function requestGeolocation() {
+        return new Promise(function (resolve, reject) {
+          if (!navigator.geolocation) {
+            reject(new Error("This browser doesn't offer location. Enter coordinates by hand instead."));
+            return;
+          }
+          navigator.geolocation.getCurrentPosition(function (pos) {
+            resolve({
+              lat: Math.round(pos.coords.latitude * 10000) / 10000,
+              lon: Math.round(pos.coords.longitude * 10000) / 10000,
+              source: "device",
+              updatedAt: Date.now()
+            });
+          }, function (err) {
+            reject(new Error(err && err.code === 1
+              ? "Location permission was declined. You can enter coordinates by hand instead — a nearby town is close enough."
+              : "Couldn't get your location. Enter coordinates by hand instead — a nearby town is close enough."));
+          }, { timeout: 15000, maximumAge: 600000 });
+        });
+      }
+      function ensureLocation() {
+        if (state.smart.location) return Promise.resolve(state.smart.location);
+        setSmartStatus("Asking for your location so sunrise and sunset can be worked out…");
+        return requestGeolocation().then(function (loc) {
+          state.smart.location = loc;
+          saveSmartStore();
+          renderSmart();
+          return loc;
+        });
+      }
+
+      /* ---------------- smart schedules: device writes ---------------- */
+      function ensureTargetRules(target) {
+        if (!target) return Promise.reject(new Error("That device isn't on this account anymore."));
+        if (!isOnline(target.device)) return Promise.reject(new Error(target.label + " is offline."));
+        if (target.rules) return Promise.resolve(target);
+        return fetchRules(target).then(function () { return target; });
+      }
+      // Remove a smart schedule's generated rules from a target. Resolves
+      // with how many were removed; rejects if the device can't be reached.
+      function deleteGeneratedRules(targetKey, smartId) {
+        var target = state.targets[targetKey];
+        return ensureTargetRules(target).then(function () {
+          var ids = (target.rules || []).filter(function (r) {
+            return smartIdFromRuleName(r.name) === smartId;
+          }).map(function (r) { return r.id; });
+          var chain = Promise.resolve();
+          ids.forEach(function (id) {
+            chain = chain.then(function () {
+              return sendRuleCommand(target, "delete_rule", { id: id });
+            });
+          });
+          return chain.then(function () {
+            return fetchRules(target).catch(function () {}).then(function () {
+              renderList();
+              return ids.length;
+            });
+          });
+        });
+      }
+
+      function refreshSmarts() {
+        if (state.smartRefreshing) return;
+        var smarts = state.smart.smarts;
+        if (!smarts.length) { toast("Add a smart schedule first."); return; }
+        state.smartRefreshing = true;
+        var btn = $("smart-refresh-btn");
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Refreshing…';
+        setSmartStatus("");
+
+        ensureLocation().then(function (loc) {
+          var now = new Date();
+          // Plan everything first so progress can be counted.
+          var plans = smarts.map(function (s) {
+            return { smart: s, target: state.targets[s.targetKey] || null, plan: null, error: null };
+          });
+          var prep = Promise.resolve();
+          plans.forEach(function (p) {
+            prep = prep.then(function () {
+              return ensureTargetRules(p.target).then(function () {
+                p.plan = planSmartRefresh(p.smart, loc, now, p.target.rules, 14);
+              }).catch(function (err) {
+                if (err.code === -20651 || err.code === -20655) throw err;
+                p.error = err.message;
+              });
+            });
+          });
+          return prep.then(function () {
+            var totalOps = 0, doneOps = 0;
+            plans.forEach(function (p) {
+              if (p.plan) totalOps += p.plan.deleteIds.length + p.plan.addRules.length;
+            });
+            function progress() {
+              btn.innerHTML = '<span class="spinner"></span> Refreshing… ' +
+                (totalOps ? "(" + doneOps + " of " + totalOps + ")" : "");
+            }
+            progress();
+            var affected = {};
+            var chain = Promise.resolve();
+            plans.forEach(function (p) {
+              if (!p.plan) return;
+              chain = chain.then(function () {
+                var ops = Promise.resolve();
+                p.plan.deleteIds.forEach(function (id) {
+                  ops = ops.then(function () {
+                    return sendRuleCommand(p.target, "delete_rule", { id: id })
+                      .then(function () { doneOps++; progress(); });
+                  });
+                });
+                p.plan.addRules.forEach(function (rule) {
+                  ops = ops.then(function () {
+                    return sendRuleCommand(p.target, "add_rule", rule)
+                      .then(function () { doneOps++; progress(); });
+                  });
+                });
+                return ops.then(function () {
+                  p.smart.dirty = false;
+                  p.smart.lastRefreshedAt = Date.now();
+                  p.smart.coverageThrough = p.plan.coverageThrough;
+                  affected[p.target.key] = p.target;
+                }).catch(function (err) {
+                  if (err.code === -20651 || err.code === -20655) throw err;
+                  p.error = err.message;
+                  p.smart.dirty = true;
+                  affected[p.target.key] = p.target;
+                });
+              });
+            });
+            return chain.then(function () {
+              var errors = plans.filter(function (p) { return p.error; });
+              var okCount = plans.length - errors.length;
+              if (okCount) {
+                state.smart.lastRefreshedAt = Date.now();
+                var throughs = smarts.filter(function (s) { return s.enabled && s.coverageThrough; })
+                                     .map(function (s) { return s.coverageThrough; }).sort();
+                state.smart.coverageThrough = throughs.length ? throughs[0] : null;
+              }
+              saveSmartStore();
+              // Re-read affected devices so their lists reflect the new times.
+              var reread = Promise.resolve();
+              Object.keys(affected).forEach(function (k) {
+                reread = reread.then(function () {
+                  return fetchRules(affected[k]).catch(function () {});
+                });
+              });
+              return reread.then(function () {
+                renderList();
+                if (errors.length) {
+                  setSmartStatus("Refreshed " + okCount + " of " + plans.length + ". Problems: " +
+                    errors.map(function (p) {
+                      return "“" + (p.smart.name || smartLine(p.smart)) + "” — " + p.error;
+                    }).join(" "));
+                  toast("Some smart schedules couldn't be refreshed.");
+                } else {
+                  var written = plans.reduce(function (n, p) { return n + (p.plan ? p.plan.addRules.length : 0); }, 0);
+                  setSmartStatus("Done — " + written + " upcoming " + (written === 1 ? "time" : "times") +
+                    " written to your " + (plans.length === 1 ? "device" : "devices") +
+                    ", covering through " + fmtDateKey(state.smart.coverageThrough) +
+                    ". Refresh again in about a week.");
+                  toast("Smart schedules refreshed.");
+                }
+              });
+            });
+          });
+        }).catch(function (err) {
+          if (err.code === -20651 || err.code === -20655) { sessionExpired(); return; }
+          setSmartStatus(err.message);
+          if (!state.smart.location) {
+            $("smart-manual").hidden = false;
+            $("smart-manual-btn").setAttribute("aria-expanded", "true");
+          }
+        }).then(function () {
+          state.smartRefreshing = false;
+          renderSmart();
+        });
+      }
+
+      /* ---------------- smart schedules: form ---------------- */
+      var smartForm = {
+        smartId: null,
+        action: 1,
+        sunEvent: 2,
+        offsetDir: -1,
+        compare: "later",
+        days: [1, 1, 1, 1, 1, 1, 1],
+        enabled: true
+      };
+      function buildSmartDaysRow() {
+        var order = [1, 2, 3, 4, 5, 6, 0];
+        $("smart-days-row").innerHTML = order.map(function (i) {
+          return '<button type="button" data-day="' + i + '" aria-pressed="' + (smartForm.days[i] ? "true" : "false") +
+                 '" aria-label="' + DAY_NAMES[i] + '">' + DAY_SHORT[i] + "</button>";
+        }).join("");
+      }
+      function smartDraft() {
+        return {
+          id: smartForm.smartId || "PREVIEW",
+          targetKey: $("smart-target").value,
+          action: smartForm.action,
+          sunEvent: smartForm.sunEvent,
+          offset: smartForm.offsetDir * clampOffset($("smart-offset-mins").value),
+          compare: smartForm.compare,
+          fixedMins: timeToMins($("smart-fixed-time").value),
+          days: smartForm.days.slice(),
+          enabled: smartForm.enabled,
+          name: $("smart-name").value.trim()
+        };
+      }
+      function syncSmartForm() {
+        var word = smartForm.sunEvent === 1 ? "sunrise" : "sunset";
+        Array.prototype.forEach.call(document.querySelectorAll(".smart-sun-word"), function (el) { el.textContent = word; });
+        $("smart-enable-toggle").setAttribute("aria-checked", String(smartForm.enabled));
+        var draft = smartDraft();
+        var help = smartForm.compare === "later"
+          ? "Whichever comes later: " + smartSunPart(draft) + ", or " + fmtClock(draft.fixedMins) +
+            " — so never earlier than " + fmtClock(draft.fixedMins) + "."
+          : "Whichever comes earlier: " + smartSunPart(draft) + ", or " + fmtClock(draft.fixedMins) +
+            " — so never later than " + fmtClock(draft.fixedMins) + ".";
+        $("smart-compare-help").textContent = help;
+        $("smart-preview-text").textContent =
+          smartLine(draft) + " · " + smartDaysText(draft.days) + (draft.enabled ? "" : " · Paused");
+        var listHtml = previewListHtml(draft, new Date());
+        $("smart-preview-list").innerHTML = listHtml ||
+          '<li>Set your location in Smart schedules to preview the next 7 times.</li>';
+      }
+      function openSmartForm(smart) {
+        smartForm.smartId = smart ? smart.id : null;
+        $("smart-form-title").textContent = smart ? "Edit smart schedule" : "Add a smart schedule";
+        $("smart-form-save").textContent = smart ? "Save changes" : "Add smart schedule";
+        $("smart-form-error").hidden = true;
+
+        var options = [];
+        state.targetOrder.forEach(function (k) {
+          var t = state.targets[k];
+          if (!t) return;
+          var label = (t.device.alias || "Device") + (t.childId ? " · " + t.label : "");
+          var offline = !isOnline(t.device);
+          if (offline) label += " (offline)";
+          var isCurrent = smart && smart.targetKey === k;
+          options.push('<option value="' + esc(k) + '"' + (offline && !isCurrent ? " disabled" : "") +
+                       (isCurrent ? " selected" : "") + ">" + esc(label) + "</option>");
+        });
+        if (smart && !state.targets[smart.targetKey]) {
+          options.unshift('<option value="' + esc(smart.targetKey) + '" selected>' +
+                          esc(smartTargetLabel(smart)) + " (not found — pick another)</option>");
+        }
+        $("smart-target").innerHTML = options.join("");
+
+        if (smart) {
+          smartForm.action = smart.action;
+          smartForm.sunEvent = smart.sunEvent;
+          $("smart-offset-mins").value = Math.abs(smart.offset);
+          smartForm.offsetDir = smart.offset < 0 ? -1 : 1;
+          smartForm.compare = smart.compare;
+          $("smart-fixed-time").value = minsToTime(smart.fixedMins);
+          smartForm.days = smart.days.slice();
+          $("smart-repeat-select").value = presetForDays(smartForm.days);
+          smartForm.enabled = !!smart.enabled;
+          $("smart-name").value = smart.name || "";
+        } else {
+          smartForm.action = 1;
+          smartForm.sunEvent = 2;
+          $("smart-offset-mins").value = 30;
+          smartForm.offsetDir = -1;
+          smartForm.compare = "later";
+          $("smart-fixed-time").value = "21:00";
+          smartForm.days = [1, 1, 1, 1, 1, 1, 1];
+          $("smart-repeat-select").value = "daily";
+          smartForm.enabled = true;
+          $("smart-name").value = "";
+        }
+        setSeg("seg-smart-action", smartForm.action);
+        setSeg("seg-smart-sun", smartForm.sunEvent);
+        setSeg("seg-smart-offset-dir", smartForm.offsetDir);
+        setSeg("seg-smart-compare", smartForm.compare);
+        buildSmartDaysRow();
+        syncSmartForm();
+        $("smart-overlay").hidden = false;
+        document.body.style.overflow = "hidden";
+      }
+      function closeSmartForm() {
+        $("smart-overlay").hidden = true;
+        document.body.style.overflow = "";
+      }
+      function saveSmartForm() {
+        var errEl = $("smart-form-error");
+        var draft = smartDraft();
+        if (!draft.targetKey || !state.targets[draft.targetKey]) {
+          errEl.textContent = "Pick a device for this smart schedule.";
+          errEl.hidden = false;
+          return;
+        }
+        if (!draft.days.some(function (d) { return d; })) {
+          errEl.textContent = "Pick at least one day.";
+          errEl.hidden = false;
+          return;
+        }
+        if (!$("smart-fixed-time").value) {
+          errEl.textContent = "Pick a fixed time to compare against.";
+          errEl.hidden = false;
+          return;
+        }
+        errEl.hidden = true;
+        var target = state.targets[draft.targetKey];
+        draft.targetLabel = (target.device.alias || "Device") + (target.childId ? " · " + target.label : "");
+        var existing = smartForm.smartId ? findSmart(smartForm.smartId) : null;
+        var oldTargetKey = existing ? existing.targetKey : null;
+        if (existing) {
+          draft.id = existing.id;
+          draft.lastRefreshedAt = existing.lastRefreshedAt || null;
+          draft.coverageThrough = existing.coverageThrough || null;
+          state.smart.smarts[state.smart.smarts.indexOf(existing)] = draft;
+        } else {
+          draft.id = newSmartId();
+          draft.lastRefreshedAt = null;
+          draft.coverageThrough = null;
+          state.smart.smarts.push(draft);
+        }
+        draft.dirty = true;
+        saveSmartStore();
+        closeSmartForm();
+        renderSmart();
+        toast(existing ? "Smart schedule saved — tap Refresh to update the device."
+                       : "Smart schedule added — tap Refresh to send it to the device.");
+        if (existing && oldTargetKey && oldTargetKey !== draft.targetKey) {
+          // Clean up generated times left on the old device.
+          deleteGeneratedRules(oldTargetKey, draft.id).catch(function () {
+            toast("Couldn't remove the old times from the previous device — they may run for up to 14 days, or delete them in its schedule list.");
+          });
+        }
+      }
+      function toggleSmart(smart) {
+        smart.enabled = !smart.enabled;
+        smart.dirty = true;
+        saveSmartStore();
+        renderSmart();
+        if (!smart.enabled) {
+          deleteGeneratedRules(smart.targetKey, smart.id).then(function () {
+            smart.dirty = false;
+            smart.coverageThrough = null;
+            saveSmartStore();
+            renderSmart();
+            toast("Smart schedule paused and its upcoming times removed.");
+          }).catch(function () {
+            toast("Paused here. Its upcoming times stay on the device until you refresh with it online, or they run out.");
+          });
+        } else {
+          toast("Smart schedule resumed — tap Refresh to send its times to the device.");
+        }
+      }
+      function deleteSmart(smart) {
+        state.confirmDeleteSmart = null;
+        var finish = function (removedFromDevice) {
+          state.smart.smarts = state.smart.smarts.filter(function (s) { return s.id !== smart.id; });
+          saveSmartStore();
+          renderSmart();
+          renderList();
+          toast(removedFromDevice
+            ? "Smart schedule deleted."
+            : "Smart schedule deleted here. Its upcoming times couldn't be removed from the device — they'll show in its schedule list, where you can delete them, or run out within 14 days.");
+        };
+        deleteGeneratedRules(smart.targetKey, smart.id)
+          .then(function () { finish(true); })
+          .catch(function () { finish(false); });
+      }
+
       /* ---------------- events ---------------- */
       function findRule(target, id) {
         return (target.rules || []).filter(function (r) { return String(r.id) === String(id); })[0];
@@ -1429,6 +2306,11 @@
         state.devices = [];
         state.targets = {};
         state.targetOrder = [];
+        // Smart definitions stay stored under the account email for next
+        // sign-in on this device; just drop them from memory.
+        state.smart = { smarts: [], location: null, lastRefreshedAt: null, coverageThrough: null };
+        state.smartLoadedFor = null;
+        state.confirmDeleteSmart = null;
         clearStored();
         $("email").value = "";
         $("password").value = "";
@@ -1485,8 +2367,124 @@
       $("copy-cancel").addEventListener("click", closeCopy);
       $("copy-save").addEventListener("click", saveCopy);
       $("copy-overlay").addEventListener("click", function (ev) { if (ev.target === this) closeCopy(); });
+      /* smart schedule wiring */
+      $("smart-refresh-btn").addEventListener("click", refreshSmarts);
+      $("smart-add-btn").addEventListener("click", function () {
+        if (state.smartRefreshing) { toast("Wait for the refresh to finish first."); return; }
+        openSmartForm(null);
+      });
+      $("smart-geo-btn").addEventListener("click", function () {
+        var btn = this;
+        btn.disabled = true;
+        btn.textContent = "Locating…";
+        requestGeolocation().then(function (loc) {
+          state.smart.location = loc;
+          saveSmartStore();
+          setSmartStatus("Location saved on this device. Sunrise and sunset previews are up to date.");
+          renderSmart();
+        }).catch(function (err) {
+          setSmartStatus(err.message);
+          $("smart-manual").hidden = false;
+          $("smart-manual-btn").setAttribute("aria-expanded", "true");
+        }).then(function () {
+          btn.disabled = false;
+          btn.textContent = "Use my location";
+        });
+      });
+      $("smart-manual-btn").addEventListener("click", function () {
+        var box = $("smart-manual");
+        box.hidden = !box.hidden;
+        this.setAttribute("aria-expanded", String(!box.hidden));
+        if (!box.hidden && state.smart.location) {
+          $("smart-lat").value = state.smart.location.lat;
+          $("smart-lon").value = state.smart.location.lon;
+        }
+      });
+      $("smart-manual-save").addEventListener("click", function () {
+        var lat = Number($("smart-lat").value), lon = Number($("smart-lon").value);
+        if ($("smart-lat").value === "" || $("smart-lon").value === "" ||
+            !isFinite(lat) || !isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+          setSmartStatus("Enter a latitude between -90 and 90 and a longitude between -180 and 180. West longitudes are negative (Ohio is about -84.6).");
+          return;
+        }
+        state.smart.location = { lat: lat, lon: lon, source: "manual", updatedAt: Date.now() };
+        saveSmartStore();
+        $("smart-manual").hidden = true;
+        $("smart-manual-btn").setAttribute("aria-expanded", "false");
+        setSmartStatus("Location saved on this device. Sunrise and sunset previews are up to date — tap Refresh to write new times.");
+        renderSmart();
+      });
+      $("smart-list").addEventListener("click", function (ev) {
+        var btn = ev.target.closest("[data-smart-action]");
+        if (!btn) return;
+        if (state.smartRefreshing) { toast("Wait for the refresh to finish first."); return; }
+        var action = btn.getAttribute("data-smart-action");
+        var smart = findSmart(btn.getAttribute("data-smart"));
+        if (action === "delete-cancel") { state.confirmDeleteSmart = null; renderSmart(); return; }
+        if (!smart) return;
+        if (action === "edit") openSmartForm(smart);
+        else if (action === "toggle") toggleSmart(smart);
+        else if (action === "delete") { state.confirmDeleteSmart = smart.id; renderSmart(); }
+        else if (action === "delete-confirm") deleteSmart(smart);
+      });
+      function smartSegWire(id, apply) {
+        $(id).addEventListener("click", function (ev) {
+          var b = ev.target.closest("button[data-val]");
+          if (!b) return;
+          apply(b.getAttribute("data-val"));
+          setSeg(id, b.getAttribute("data-val"));
+          syncSmartForm();
+        });
+      }
+      smartSegWire("seg-smart-action", function (v) { smartForm.action = Number(v); });
+      smartSegWire("seg-smart-sun", function (v) {
+        smartForm.sunEvent = Number(v);
+        // Sensible defaults when switching: mornings compare earlier, evenings later.
+        if (!smartForm.smartId) {
+          if (smartForm.sunEvent === 1) {
+            smartForm.compare = "earlier"; smartForm.offsetDir = 1;
+            $("smart-fixed-time").value = "07:00";
+          } else {
+            smartForm.compare = "later"; smartForm.offsetDir = -1;
+            $("smart-fixed-time").value = "21:00";
+          }
+          setSeg("seg-smart-compare", smartForm.compare);
+          setSeg("seg-smart-offset-dir", smartForm.offsetDir);
+        }
+      });
+      smartSegWire("seg-smart-offset-dir", function (v) { smartForm.offsetDir = Number(v); });
+      smartSegWire("seg-smart-compare", function (v) { smartForm.compare = v; });
+      $("smart-days-row").addEventListener("click", function (ev) {
+        var b = ev.target.closest("button[data-day]");
+        if (!b) return;
+        var i = Number(b.getAttribute("data-day"));
+        smartForm.days[i] = smartForm.days[i] ? 0 : 1;
+        b.setAttribute("aria-pressed", String(!!smartForm.days[i]));
+        $("smart-repeat-select").value = presetForDays(smartForm.days);
+        syncSmartForm();
+      });
+      $("smart-repeat-select").addEventListener("change", function () {
+        var val = this.value;
+        if (val === "daily") smartForm.days = [1, 1, 1, 1, 1, 1, 1];
+        else if (val === "weekdays") smartForm.days = [0, 1, 1, 1, 1, 1, 0];
+        else if (val === "weekends") smartForm.days = [1, 0, 0, 0, 0, 0, 1];
+        buildSmartDaysRow();
+        syncSmartForm();
+      });
+      ["smart-fixed-time", "smart-offset-mins", "smart-name"].forEach(function (id) {
+        $(id).addEventListener("input", syncSmartForm);
+        $(id).addEventListener("change", syncSmartForm);
+      });
+      $("smart-enable-toggle").addEventListener("click", function () {
+        smartForm.enabled = !smartForm.enabled;
+        syncSmartForm();
+      });
+      $("smart-form-cancel").addEventListener("click", closeSmartForm);
+      $("smart-form-save").addEventListener("click", saveSmartForm);
+      $("smart-overlay").addEventListener("click", function (ev) { if (ev.target === this) closeSmartForm(); });
+
       document.addEventListener("keydown", function (ev) {
-        if (ev.key === "Escape") { closeForm(); closeCopy(); }
+        if (ev.key === "Escape") { closeForm(); closeCopy(); closeSmartForm(); }
       });
 
       /* ---------------- login ---------------- */
