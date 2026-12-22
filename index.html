@@ -295,7 +295,29 @@
       }
       .location-row .loc-text { flex: 1 1 230px; font-size: 0.94rem; }
       .location-row .loc-text .loc-sub { color: var(--ink-2); font-size: 0.88rem; display: block; margin-top: 2px; }
+      .location-status {
+        border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px;
+        margin-top: 12px; font-size: 0.94rem; background: var(--card-2);
+      }
+      .location-status p { margin: 0 0 8px; }
+      .location-status p:last-child { margin-bottom: 0; }
+      .location-status.is-ok { background: var(--on-soft); }
+      .location-status.is-error { background: var(--danger-soft); }
+      .location-status.is-waiting { background: var(--warn-soft); }
+      .location-status .loc-status-title { font-weight: 700; }
       .manual-loc { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
+      .manual-loc .manual-help { flex: 1 1 100%; color: var(--ink-2); font-size: 0.88rem; margin: 0; }
+      .place-search { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+      .place-search .field { flex: 1 1 220px; margin: 0; }
+      .place-search .btn { align-self: flex-end; min-height: 48px; }
+      .place-results { list-style: none; margin: 10px 0 0; padding: 0; }
+      .place-results li + li { margin-top: 8px; }
+      .place-result {
+        width: 100%; text-align: left; background: var(--card-2); border: 1px solid var(--line);
+        border-radius: 12px; padding: 12px 14px; min-height: 52px; font-size: 1rem;
+      }
+      .place-result .p-sub { display: block; color: var(--ink-2); font-size: 0.88rem; margin-top: 1px; }
+      .manual-toggle-row { margin-top: 12px; }
       .manual-loc .field { flex: 1 1 130px; margin: 0; }
       .smart-list { list-style: none; margin: 6px 0 0; padding: 0; }
       .smart-item { display: flex; gap: 12px; align-items: flex-start; padding: 15px 2px; border-bottom: 1px solid var(--line); }
@@ -415,9 +437,24 @@
               <span class="loc-sub">Needed to work out sunrise and sunset for the next 14 days. It stays on this device — only the resulting times are sent to your Kasa devices. Times use this browser's time zone, so refresh from your home time zone.</span>
             </span>
             <button class="btn btn-small" id="smart-geo-btn" type="button">Use my location</button>
-            <button class="btn btn-small" id="smart-manual-btn" type="button" aria-expanded="false">Enter coordinates</button>
+            <button class="btn btn-small" id="smart-change-btn" type="button" hidden>Change</button>
+          </div>
+          <form class="place-search" id="place-search-form">
+            <div class="field">
+              <label for="place-search-input">Or search for a place</label>
+              <input id="place-search-input" type="text" placeholder="City or ZIP — e.g. Eaton, OH or 45320" autocomplete="off" enterkeyhint="search" />
+            </div>
+            <button class="btn btn-small btn-primary" id="place-search-btn" type="submit">Search</button>
+          </form>
+          <ul class="place-results" id="place-results"></ul>
+          <div class="location-status" id="smart-location-status" role="status" aria-live="polite">
+            <p><span class="loc-status-title">Location not set yet.</span> Tap “Use my location” and allow location if your browser asks — or search for your city or ZIP above and tap the result. Either way works for Refresh.</p>
+          </div>
+          <div class="manual-toggle-row">
+            <button class="btn btn-small btn-quiet" id="smart-manual-btn" type="button" aria-expanded="false">Enter coordinates instead</button>
           </div>
           <div class="manual-loc" id="smart-manual" hidden>
+            <p class="manual-help">Coordinates by hand — a nearby town is close enough for sunrise and sunset. West longitudes are negative.</p>
             <div class="field">
               <label for="smart-lat">Latitude</label>
               <input id="smart-lat" type="number" step="any" min="-90" max="90" inputmode="decimal" placeholder="e.g. 39.74" />
@@ -683,7 +720,9 @@
         smart: { smarts: [], location: null, lastRefreshedAt: null, coverageThrough: null },
         smartLoadedFor: null,
         confirmDeleteSmart: null,
-        smartRefreshing: false
+        smartRefreshing: false,
+        locationStatusSet: false, // once true, re-renders never overwrite the location status box
+        locationBusy: false
       };
 
       /* ---------------- small helpers ---------------- */
@@ -1715,6 +1754,16 @@
             }
           }
         } catch (e) { /* storage unavailable — smart schedules just won't persist */ }
+        // Fresh account: let the next render describe its saved location,
+        // or show the not-set-yet guidance if it has none.
+        state.locationStatusSet = false;
+        var resultsEl = $("place-results");
+        if (resultsEl) { resultsEl.innerHTML = ""; resultsEl._places = null; }
+        if (!state.smart.location) {
+          setLocationStatus("", '<p><span class="loc-status-title">Location not set yet.</span> ' +
+            "Tap “Use my location” and allow location if your browser asks — or search for your city or ZIP above and tap the result. Either way works for Refresh.</p>");
+          state.locationStatusSet = false;
+        }
       }
       function saveSmartStore() {
         if (!state.email) return;
@@ -1803,11 +1852,31 @@
         warnEl.hidden = !warnings.length;
         warnEl.innerHTML = warnings.map(function (w) { return "<div>" + esc(w) + "</div>"; }).join("");
 
-        // Location line
+        // Location line. Note: re-renders must never clear the persistent
+        // location status box — that is where waiting / denied / success
+        // messages live until the user does something else.
         $("smart-location-line").textContent = loc
-          ? "Location: " + loc.lat.toFixed(2) + ", " + loc.lon.toFixed(2) +
-            (loc.source === "manual" ? " (entered by hand)" : " (from this device)")
+          ? (loc.label ? "Sun times for " + loc.label
+                       : "Location: " + loc.lat.toFixed(2) + ", " + loc.lon.toFixed(2) +
+                         (loc.source === "manual" ? " (entered by hand)" : " (from this device)")) +
+            (loc.accuracy ? " · accurate to about " + Math.round(loc.accuracy) + " m" : "")
           : "Location not set yet.";
+        $("smart-change-btn").hidden = !loc;
+        if (loc && !state.locationStatusSet) {
+          setLocationStatus("ok",
+            (loc.label ? "Sun times for " + esc(loc.label) + ". " : "Location saved on this device: ") +
+            loc.lat.toFixed(4) + ", " + loc.lon.toFixed(4) +
+            (loc.accuracy ? " (accurate to about " + Math.round(loc.accuracy) + " m)" : "") +
+            ". Refresh uses this — no need to ask again. Tap Change, search above, or use “Use my location” to pick a different place.");
+        }
+        // Keep the always-visible coordinate fields filled with the saved
+        // location, unless the user is in the middle of typing new ones.
+        var latEl = $("smart-lat"), lonEl = $("smart-lon");
+        if (loc && latEl && lonEl && !latEl.dataset.dirty && !lonEl.dataset.dirty &&
+            document.activeElement !== latEl && document.activeElement !== lonEl) {
+          latEl.value = loc.lat;
+          lonEl.value = loc.lon;
+        }
 
         // Add button availability
         var anyOnline = state.targetOrder.some(function (k) {
@@ -1863,35 +1932,201 @@
       }
       function setSmartStatus(msg) { $("smart-status").textContent = msg || ""; }
 
-      /* ---------------- smart schedules: location ---------------- */
+      /* ---------------- smart schedules: location ----------------
+         The location status box is persistent: nothing auto-dismisses it
+         and re-renders never clear it. (Previously a declined permission
+         flashed the browser prompt, auto-denied, and the only explanation
+         was small grey text above this section — easy to miss entirely.) */
+      function setLocationStatus(kind, html) {
+        var el = $("smart-location-status");
+        if (!el) return;
+        state.locationStatusSet = true;
+        el.className = "location-status" + (kind ? " is-" + kind : "");
+        el.innerHTML = html;
+      }
+      function locationSavedHtml(loc) {
+        var title = loc.label ? "Sun times for " + esc(loc.label) + "."
+          : loc.source === "manual" ? "Location saved."
+          : "Got your location.";
+        return '<p><span class="loc-status-title">' + title + "</span> " +
+          loc.lat.toFixed(4) + ", " + loc.lon.toFixed(4) +
+          (loc.accuracy ? " (accurate to about " + Math.round(loc.accuracy) + " m)" : "") +
+          " — saved on this device. Sunrise and sunset previews are up to date; tap Refresh to write new times to your devices.</p>";
+      }
+      function saveLocation(loc) {
+        state.smart.location = loc;
+        saveSmartStore();
+        var latEl = $("smart-lat"), lonEl = $("smart-lon");
+        if (latEl) { delete latEl.dataset.dirty; latEl.value = loc.lat; }
+        if (lonEl) { delete lonEl.dataset.dirty; lonEl.value = loc.lon; }
+        setLocationStatus("ok", locationSavedHtml(loc));
+        renderSmart();
+        return loc;
+      }
+      function deniedHtml() {
+        return '<p><span class="loc-status-title">Location is turned off for this page.</span> ' +
+          "Your browser declined it without asking again, which is why something flashed and disappeared.</p>" +
+          "<p>To allow it: on Android, tap the lock or tune icon in the address bar, then Permissions (or Site settings) → Location → Allow. " +
+          "On iPhone, tap “aA” in the address bar → Website Settings → Location → Allow; also check Settings → Privacy &amp; Security → Location Services → Safari Websites. " +
+          "Then tap “Use my location” again.</p>" +
+          "<p>You don't have to: search for your city or ZIP above and tap the result instead — that works just as well for sunrise and sunset.</p>";
+      }
+      function locationErrorHtml(err) {
+        var kind = err && err.locationKind;
+        if (kind === "denied") return deniedHtml();
+        if (kind === "timeout") {
+          return '<p><span class="loc-status-title">Location timed out.</span> ' +
+            "Your device didn't answer in time — this happens indoors. Try again near a window, " +
+            "or search for your city or ZIP above and tap the result instead.</p>";
+        }
+        if (kind === "unsupported") {
+          return '<p><span class="loc-status-title">This browser doesn\'t offer location.</span> ' +
+            "Search for your city or ZIP above and tap the result instead.</p>";
+        }
+        return '<p><span class="loc-status-title">Couldn\'t get your location.</span> ' +
+          "It may be switched off for the whole device. Try again, or search for your city or ZIP above and tap the result instead.</p>";
+      }
+      function locationError(kind) {
+        var e = new Error(kind === "denied"
+          ? "Location is turned off for this page — see the location box below for how to allow it, or search for your city or ZIP there."
+          : kind === "timeout"
+          ? "Location timed out — see the location box below, or search for your city or ZIP there."
+          : "Couldn't get your location — see the location box below, or search for your city or ZIP there.");
+        e.locationKind = kind;
+        return e;
+      }
       function requestGeolocation() {
         return new Promise(function (resolve, reject) {
-          if (!navigator.geolocation) {
-            reject(new Error("This browser doesn't offer location. Enter coordinates by hand instead."));
-            return;
-          }
+          if (!navigator.geolocation) { reject(locationError("unsupported")); return; }
           navigator.geolocation.getCurrentPosition(function (pos) {
             resolve({
               lat: Math.round(pos.coords.latitude * 10000) / 10000,
               lon: Math.round(pos.coords.longitude * 10000) / 10000,
+              accuracy: pos.coords.accuracy || null,
+              label: "",
               source: "device",
               updatedAt: Date.now()
             });
           }, function (err) {
-            reject(new Error(err && err.code === 1
-              ? "Location permission was declined. You can enter coordinates by hand instead — a nearby town is close enough."
-              : "Couldn't get your location. Enter coordinates by hand instead — a nearby town is close enough."));
-          }, { timeout: 15000, maximumAge: 600000 });
+            reject(locationError(err && err.code === 1 ? "denied"
+              : err && err.code === 3 ? "timeout" : "unavailable"));
+          }, { timeout: 15000, maximumAge: 600000, enableHighAccuracy: false });
         });
+      }
+      // Ask for device location with explicit, persistent states. If the
+      // permission was already declined, browsers flash a prompt and
+      // auto-deny — check first so we can explain instead of flashing.
+      function useMyLocation() {
+        if (state.locationBusy) return Promise.reject(locationError("unavailable"));
+        state.locationBusy = true;
+        var btn = $("smart-geo-btn");
+        btn.disabled = true;
+        btn.textContent = "Locating…";
+        setLocationStatus("waiting",
+          '<p><span class="spinner"></span> <span class="loc-status-title">Asking your browser for your location…</span> ' +
+          "If a permission box appears, tap Allow. This can take a few seconds.</p>");
+        var precheck = Promise.resolve(null);
+        try {
+          if (navigator.permissions && navigator.permissions.query) {
+            precheck = navigator.permissions.query({ name: "geolocation" })
+              .then(function (r) { return r && r.state; })
+              .catch(function () { return null; });
+          }
+        } catch (e) { /* older Safari — just ask directly */ }
+        return precheck.then(function (permState) {
+          if (permState === "denied") throw locationError("denied");
+          return requestGeolocation();
+        }).then(function (loc) {
+          return saveLocation(loc);
+        }).catch(function (err) {
+          setLocationStatus("error", locationErrorHtml(err));
+          var el = $("smart-location-status");
+          if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+          throw err;
+        }).then(function (loc) {
+          state.locationBusy = false;
+          btn.disabled = false;
+          btn.textContent = "Use my location";
+          return loc;
+        }, function (err) {
+          state.locationBusy = false;
+          btn.disabled = false;
+          btn.textContent = "Use my location";
+          throw err;
+        });
+      }
+      function typedManualLocation() {
+        var latEl = $("smart-lat"), lonEl = $("smart-lon");
+        if (!latEl || !lonEl || latEl.value === "" || lonEl.value === "") return null;
+        if (!latEl.dataset.dirty && !lonEl.dataset.dirty) return null;
+        var lat = Number(latEl.value), lon = Number(lonEl.value);
+        if (!isFinite(lat) || !isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+        return { lat: lat, lon: lon, label: "", source: "manual", updatedAt: Date.now() };
       }
       function ensureLocation() {
         if (state.smart.location) return Promise.resolve(state.smart.location);
+        // Coordinates typed by hand count too — Refresh must work with
+        // them without ever asking the browser for location.
+        var typed = typedManualLocation();
+        if (typed) return Promise.resolve(saveLocation(typed));
         setSmartStatus("Asking for your location so sunrise and sunset can be worked out…");
-        return requestGeolocation().then(function (loc) {
-          state.smart.location = loc;
-          saveSmartStore();
-          renderSmart();
-          return loc;
+        return useMyLocation();
+      }
+
+      /* ---------------- place search (city / ZIP) ---------------- */
+      function placeLabel(name, region, country) {
+        var parts = [name];
+        if (region && region !== name) parts.push(region);
+        else if (country) parts.push(country);
+        return parts.filter(Boolean).join(", ");
+      }
+      function searchPlacesOpenMeteo(q) {
+        var url = "https://geocoding-api.open-meteo.com/v1/search?name=" +
+          encodeURIComponent(q) + "&count=5&language=en&format=json";
+        return fetch(url).then(function (res) {
+          if (!res.ok) throw new Error("search failed");
+          return res.json();
+        }).then(function (data) {
+          return (data.results || []).map(function (r) {
+            return {
+              label: placeLabel(r.name, r.admin1, r.country),
+              // County + coordinates keep same-named places distinguishable.
+              detail: [r.admin2, r.country,
+                       r.latitude.toFixed(2) + ", " + r.longitude.toFixed(2)]
+                      .filter(Boolean).join(" · "),
+              lat: r.latitude, lon: r.longitude
+            };
+          });
+        });
+      }
+      function searchPlacesPhoton(q) {
+        var url = "https://photon.komoot.io/api/?q=" + encodeURIComponent(q) + "&limit=5&lang=en";
+        return fetch(url).then(function (res) {
+          if (!res.ok) throw new Error("search failed");
+          return res.json();
+        }).then(function (data) {
+          return (data.features || []).filter(function (f) {
+            return f.geometry && f.geometry.coordinates;
+          }).map(function (f) {
+            var pr = f.properties || {};
+            var name = pr.name || pr.city || pr.postcode || q;
+            return {
+              label: placeLabel(name, pr.state, pr.country),
+              detail: [pr.county, pr.city, pr.country,
+                       f.geometry.coordinates[1].toFixed(2) + ", " +
+                       f.geometry.coordinates[0].toFixed(2)]
+                      .filter(Boolean).join(" · "),
+              lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0]
+            };
+          });
+        });
+      }
+      function searchPlaces(q) {
+        return searchPlacesOpenMeteo(q).then(function (results) {
+          if (results.length) return results;
+          return searchPlacesPhoton(q);
+        }).catch(function () {
+          return searchPlacesPhoton(q);
         });
       }
 
@@ -2032,9 +2267,11 @@
         }).catch(function (err) {
           if (err.code === -20651 || err.code === -20655) { sessionExpired(); return; }
           setSmartStatus(err.message);
+          // The persistent location status box already explains what to
+          // do next; bring it into view rather than flashing anything.
           if (!state.smart.location) {
-            $("smart-manual").hidden = false;
-            $("smart-manual-btn").setAttribute("aria-expanded", "true");
+            var locEl = $("smart-location-status");
+            if (locEl && locEl.scrollIntoView) locEl.scrollIntoView({ block: "nearest" });
           }
         }).then(function () {
           state.smartRefreshing = false;
@@ -2374,21 +2611,71 @@
         openSmartForm(null);
       });
       $("smart-geo-btn").addEventListener("click", function () {
-        var btn = this;
+        useMyLocation().catch(function () { /* status box already explains */ });
+      });
+      $("smart-change-btn").addEventListener("click", function () {
+        var input = $("place-search-input");
+        setLocationStatus("", '<p><span class="loc-status-title">Pick a different place.</span> ' +
+          "Search for a city or ZIP and tap the result, or tap “Use my location”. " +
+          "Your current place stays saved until you pick a new one.</p>");
+        input.value = "";
+        $("place-results").innerHTML = "";
+        input.focus();
+        if (input.scrollIntoView) input.scrollIntoView({ block: "center" });
+      });
+      $("place-search-form").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var q = $("place-search-input").value.trim();
+        var resultsEl = $("place-results");
+        var btn = $("place-search-btn");
+        if (q.length < 2) {
+          setLocationStatus("error", '<p><span class="loc-status-title">Type a city or ZIP first</span> — for example “Eaton, OH” or “45320” — then tap Search.</p>');
+          return;
+        }
         btn.disabled = true;
-        btn.textContent = "Locating…";
-        requestGeolocation().then(function (loc) {
-          state.smart.location = loc;
-          saveSmartStore();
-          setSmartStatus("Location saved on this device. Sunrise and sunset previews are up to date.");
-          renderSmart();
-        }).catch(function (err) {
-          setSmartStatus(err.message);
-          $("smart-manual").hidden = false;
-          $("smart-manual-btn").setAttribute("aria-expanded", "true");
+        btn.textContent = "Searching…";
+        resultsEl.innerHTML = "";
+        setLocationStatus("waiting",
+          '<p><span class="spinner"></span> <span class="loc-status-title">Searching for “' + esc(q) + '”…</span></p>');
+        searchPlaces(q).then(function (results) {
+          if (!results.length) {
+            setLocationStatus("error",
+              '<p><span class="loc-status-title">No place found for “' + esc(q) + '”.</span> ' +
+              "Check the spelling, try adding the state (“Eaton, OH”), or try a ZIP code. " +
+              "You can also tap “Use my location”.</p>");
+            return;
+          }
+          setLocationStatus("",
+            '<p><span class="loc-status-title">Tap your place below</span> to use its sunrise and sunset times.</p>');
+          resultsEl.innerHTML = results.map(function (r, i) {
+            return '<li><button type="button" class="place-result" data-place="' + i + '">' +
+              esc(r.label) +
+              (r.detail && r.detail !== r.label ? '<span class="p-sub">' + esc(r.detail) + "</span>" : "") +
+              "</button></li>";
+          }).join("");
+          resultsEl._places = results;
+        }).catch(function () {
+          setLocationStatus("error",
+            '<p><span class="loc-status-title">Place search didn\'t work.</span> ' +
+            "Check your internet connection and try again, or tap “Use my location”.</p>");
         }).then(function () {
           btn.disabled = false;
-          btn.textContent = "Use my location";
+          btn.textContent = "Search";
+        });
+      });
+      $("place-results").addEventListener("click", function (ev) {
+        var btn = ev.target.closest("[data-place]");
+        if (!btn || !this._places) return;
+        var r = this._places[Number(btn.getAttribute("data-place"))];
+        if (!r) return;
+        this.innerHTML = "";
+        this._places = null;
+        saveLocation({
+          lat: Math.round(r.lat * 10000) / 10000,
+          lon: Math.round(r.lon * 10000) / 10000,
+          label: r.label,
+          source: "search",
+          updatedAt: Date.now()
         });
       });
       $("smart-manual-btn").addEventListener("click", function () {
@@ -2400,19 +2687,20 @@
           $("smart-lon").value = state.smart.location.lon;
         }
       });
+      ["smart-lat", "smart-lon"].forEach(function (id) {
+        $(id).addEventListener("input", function () { this.dataset.dirty = "1"; });
+      });
       $("smart-manual-save").addEventListener("click", function () {
         var lat = Number($("smart-lat").value), lon = Number($("smart-lon").value);
         if ($("smart-lat").value === "" || $("smart-lon").value === "" ||
             !isFinite(lat) || !isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-          setSmartStatus("Enter a latitude between -90 and 90 and a longitude between -180 and 180. West longitudes are negative (Ohio is about -84.6).");
+          setLocationStatus("error",
+            '<p><span class="loc-status-title">Those coordinates don\'t look right.</span> ' +
+            "Enter a latitude between -90 and 90 and a longitude between -180 and 180. " +
+            "West longitudes are negative (Ohio is about -84.6).</p>");
           return;
         }
-        state.smart.location = { lat: lat, lon: lon, source: "manual", updatedAt: Date.now() };
-        saveSmartStore();
-        $("smart-manual").hidden = true;
-        $("smart-manual-btn").setAttribute("aria-expanded", "false");
-        setSmartStatus("Location saved on this device. Sunrise and sunset previews are up to date — tap Refresh to write new times.");
-        renderSmart();
+        saveLocation({ lat: lat, lon: lon, label: "", source: "manual", updatedAt: Date.now() });
       });
       $("smart-list").addEventListener("click", function (ev) {
         var btn = ev.target.closest("[data-smart-action]");
