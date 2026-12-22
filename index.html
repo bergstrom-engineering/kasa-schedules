@@ -281,22 +281,31 @@
       .smart-card h2 { margin: 0; font-size: 1.25rem; letter-spacing: -0.01em; }
       .smart-intro { color: var(--ink-2); margin: 3px 0 0; font-size: 0.95rem; }
       .smart-how { margin: 2px 0 12px; color: var(--ink-2); font-size: 0.92rem; }
-      .smart-how summary, .next-times summary, .manual-details summary {
+      .smart-how summary, .next-times summary, .manual-details summary,
+      .status-details summary {
         cursor: pointer; font-weight: 600; color: var(--ink-2); min-height: 36px;
         display: flex; align-items: center; gap: 6px; list-style: none;
       }
       .smart-how summary::-webkit-details-marker,
       .next-times summary::-webkit-details-marker,
-      .manual-details summary::-webkit-details-marker { display: none; }
-      .smart-how summary::before, .next-times summary::before, .manual-details summary::before {
+      .manual-details summary::-webkit-details-marker,
+      .status-details summary::-webkit-details-marker { display: none; }
+      .smart-how summary::before, .next-times summary::before, .manual-details summary::before,
+      .status-details summary::before {
         content: "›"; font-size: 1.15rem; line-height: 1; transition: transform 0.15s ease;
       }
       .smart-how[open] summary::before, .next-times[open] summary::before,
-      .manual-details[open] summary::before { transform: rotate(90deg); }
+      .manual-details[open] summary::before,
+      .status-details[open] summary::before { transform: rotate(90deg); }
       @media (prefers-reduced-motion: reduce) {
         .smart-how summary::before, .next-times summary::before,
-        .manual-details summary::before { transition: none; }
+        .manual-details summary::before,
+        .status-details summary::before { transition: none; }
       }
+      /* Technical detail behind a status line: hidden unless tapped. */
+      .status-details { margin-top: 2px; font-size: 0.9rem; font-weight: 400; color: var(--ink-2); }
+      .status-details ul { margin: 2px 0 4px; padding-left: 20px; }
+      .status-details li { margin: 3px 0; overflow-wrap: anywhere; }
       .smart-how p { margin: 4px 0 8px; }
       .smart-how p:last-child { margin-bottom: 2px; }
       .smart-refresh-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
@@ -454,7 +463,7 @@
             <summary>How it works</summary>
             <p>Each day, the earlier or later of the two times wins: “later of 30 min before sunset and 9:00 PM” never comes on before 9:00, but follows a late summer sunset. The morning version works the other way — off at the earlier of 30 min after sunrise and 7:00 AM.</p>
             <p>Kasa devices can't do this comparison themselves, so Refresh works out the next 14 days here and writes them to the device as one-time times. They keep running with this page closed; come back about once a week and Refresh again as the sun times shift.</p>
-            <p>If a device refuses the way the times are written, Refresh automatically tries plainer formats and tells you which one it accepted.</p>
+            <p>If a device refuses the way the times are written, Refresh automatically tries other ways until one works. The status line stays plain; tap “Details” under it if you want the technical side.</p>
             <p>You can also add a follow-up action — for example off at 11:00 PM, at sunrise, or a few hours after the start. Refresh writes that too, even when it falls after midnight.</p>
             <p>Your location and these definitions stay on this device and browser, under your account email — only the resulting times go to your devices. Times use this browser's time zone, so refresh from your home time zone.</p>
           </details>
@@ -464,7 +473,7 @@
             <span class="smart-meta" id="smart-refresh-meta"></span>
           </div>
           <div class="smart-warning" id="smart-warning" hidden></div>
-          <p class="smart-status" id="smart-status" aria-live="polite"></p>
+          <div class="smart-status" id="smart-status" aria-live="polite"></div>
 
           <div class="location-row">
             <span class="loc-text" id="smart-location-line">Location not set yet.</span>
@@ -623,7 +632,7 @@
           <span id="preview-text"></span>
         </div>
 
-        <p class="form-error" id="form-error" hidden></p>
+        <div class="form-error" id="form-error" hidden></div>
         <div class="sheet-actions">
           <button class="btn" id="form-cancel" type="button">Cancel</button>
           <button class="btn btn-primary" id="form-save" type="button">Add schedule</button>
@@ -752,7 +761,7 @@
           <ul class="preview-grid" id="smart-preview-list"></ul>
         </div>
 
-        <p class="form-error" id="smart-form-error" hidden></p>
+        <div class="form-error" id="smart-form-error" hidden></div>
         <div class="sheet-actions">
           <button class="btn" id="smart-form-cancel" type="button">Cancel</button>
           <button class="btn btn-primary" id="smart-form-save" type="button">Add smart schedule</button>
@@ -769,7 +778,7 @@
           <label for="copy-target">Copy to</label>
           <select id="copy-target"></select>
         </div>
-        <p class="form-error" id="copy-error" hidden></p>
+        <div class="form-error" id="copy-error" hidden></div>
         <div class="sheet-actions">
           <button class="btn" id="copy-cancel" type="button">Cancel</button>
           <button class="btn btn-primary" id="copy-save" type="button">Copy schedule</button>
@@ -816,6 +825,31 @@
         return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
           return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
         });
+      }
+      /* Status lines carry only what the user needs. Anything technical —
+         error codes, format names, counts, coordinates — goes in a
+         collapsed "Details" disclosure with plain labels, shown only
+         when tapped. Errors carry their technical side in .detailLines;
+         their .message stays plain everywhere (toast, status, form). */
+      function detailsHtml(lines) {
+        var clean = (lines || []).filter(Boolean);
+        if (!clean.length) return "";
+        return '<details class="status-details"><summary>Details</summary><ul>' +
+          clean.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") +
+          "</ul></details>";
+      }
+      function errorDetailLines(err) {
+        return (err && err.detailLines) ? err.detailLines.slice() : [];
+      }
+      // Show a plain message (or an error's plain message + its Details)
+      // in a form-error box.
+      function setFormError(el, msgOrErr) {
+        if (msgOrErr && typeof msgOrErr === "object") {
+          el.innerHTML = esc(msgOrErr.message) + detailsHtml(errorDetailLines(msgOrErr));
+        } else {
+          el.textContent = msgOrErr || "";
+        }
+        el.hidden = !msgOrErr;
       }
       function uuid() {
         if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -1174,8 +1208,9 @@
         }
         function attempt(fi) {
           if (fi >= formatOrder.length) {
-            var e = new Error("The device refused every one-time format tried (error -12).");
+            var e = new Error("The device wouldn't accept these times in any of the ways tried.");
             e.code = -12;
+            e.detailLines = ["Device error code: -12."];
             e.tried = tried.slice();
             e.nothingLeft = true;
             throw e;
@@ -1284,18 +1319,23 @@
       // smart-logic:end
 
       /* ---------------- TP-Link cloud ---------------- */
-      function ApiError(message, code) {
+      // message is the plain, user-facing line; detail (string or list)
+      // is the technical side, shown only under a "Details" disclosure.
+      function ApiError(message, code, detail) {
         var e = new Error(message);
         e.code = code;
+        e.detailLines = detail ? (Array.isArray(detail) ? detail.slice() : [detail]) : [];
         return e;
       }
-      function cloudErrorMessage(code, msg) {
+      function cloudApiError(code, msg) {
+        var detail = ["TP-Link error code: " + code + "."];
+        if (msg) detail.push("TP-Link's message: “" + msg + "”");
         switch (code) {
-          case -20601: return "TP-Link didn't accept that email and password. Check them and try again — and if your account uses two-step verification, this sign-in method can't complete it (see “Sign-in not working?” below).";
-          case -20677: return "Your account asks for a two-step verification code, and this page can't complete that step. See “Sign-in not working?” below for your options.";
-          case -20675: return "TP-Link has temporarily locked sign-ins for this account after too many attempts. Wait a while, then try again.";
-          case -20651: case -20655: return "Your saved sign-in has expired. Sign in again to continue.";
-          default: return (msg ? msg + " " : "") + "(TP-Link error " + code + ")";
+          case -20601: return ApiError("TP-Link didn't accept that email and password. Check them and try again — and if your account uses two-step verification, this sign-in method can't complete it (see “Sign-in not working?” below).", code, detail);
+          case -20677: return ApiError("Your account asks for a two-step verification code, and this page can't complete that step. See “Sign-in not working?” below for your options.", code, detail);
+          case -20675: return ApiError("TP-Link has temporarily locked sign-ins for this account after too many attempts. Wait a while, then try again.", code, detail);
+          case -20651: case -20655: return ApiError("Your saved sign-in has expired. Sign in again to continue.", code, detail);
+          default: return ApiError("TP-Link reported a problem. Try again in a moment.", code, detail);
         }
       }
       function postJson(url, body, timeoutMs) {
@@ -1311,7 +1351,8 @@
           return res.text().then(function (text) {
             var data = null;
             try { data = JSON.parse(text); } catch (e) { /* fall through */ }
-            if (!data) throw ApiError("TP-Link sent back something unexpected. Try again in a moment.", "bad-response");
+            if (!data) throw ApiError("TP-Link sent back something unexpected. Try again in a moment.", "bad-response",
+              "TP-Link's reply couldn't be read as data.");
             return data;
           });
         }).catch(function (err) {
@@ -1323,7 +1364,7 @@
       }
       function checkCloud(data) {
         var code = data.error_code;
-        if (code && code !== 0) throw ApiError(cloudErrorMessage(code, data.msg), code);
+        if (code && code !== 0) throw cloudApiError(code, data.msg);
         return data.result || {};
       }
       function deviceServerUrl(device) {
@@ -1349,7 +1390,8 @@
           if (typeof resp === "string") {
             try { resp = JSON.parse(resp); } catch (e) { resp = null; }
           }
-          if (!resp || typeof resp !== "object") throw ApiError("The device sent back something unexpected.", "bad-device-response");
+          if (!resp || typeof resp !== "object") throw ApiError("The device sent back something unexpected. Try again in a moment.", "bad-device-response",
+            "The device's reply couldn't be read as data.");
           return resp;
         });
       }
@@ -1396,6 +1438,11 @@
           n.hidden = true;
         }
       }
+      // Plain line up front; the technical side under "Details".
+      function showLoginError(err, extraHtml) {
+        showLogin("<p>" + esc(err.message) + "</p>" +
+                  detailsHtml(errorDetailLines(err)) + (extraHtml || ""), true);
+      }
       function showApp() {
         $("login-view").hidden = true;
         $("app-view").hidden = false;
@@ -1418,6 +1465,7 @@
           overallEnable: 1,
           loading: false,
           error: null,
+          errorDetail: null,  // technical side of error, under "Details"
           unsupported: false,
           busy: false
         };
@@ -1460,7 +1508,8 @@
           : ["schedule", "smartlife.iot.common.schedule"];
         var lastErr = null;
         var attempt = function (i) {
-          if (i >= namespaces.length) throw lastErr || ApiError("This device didn't answer schedule requests.", "unsupported");
+          if (i >= namespaces.length) throw lastErr || ApiError("This device didn't answer schedule requests.", "unsupported",
+            "The device didn't answer schedule requests in either of the two ways this page knows.");
           var ns = namespaces[i];
           var inner = {};
           if (target.childId) inner.context = { child_ids: [target.childId] };
@@ -1472,10 +1521,12 @@
               target.rules = data.rule_list.slice().sort(function (a, b) { return ruleSortKey(a) - ruleSortKey(b); });
               target.overallEnable = (typeof data.enable === "number") ? data.enable : 1;
               target.error = null;
+              target.errorDetail = null;
               target.unsupported = false;
               return;
             }
-            lastErr = ApiError("Schedules aren't supported for this device here, or it didn't answer.", "unsupported");
+            lastErr = ApiError("Schedules aren't supported for this device here, or it didn't answer.", "unsupported",
+              "The device didn't answer schedule requests in either of the two ways this page knows.");
             return attempt(i + 1);
           }).catch(function (err) {
             if (err.code === -20651 || err.code === -20655) throw err;
@@ -1490,6 +1541,7 @@
         if (!isOnline(target.device)) {
           target.rules = null;
           target.error = "This device is offline right now, so its schedules can't be read or changed. They'll still run on the device itself.";
+          target.errorDetail = null;
           renderList();
           return Promise.resolve();
         }
@@ -1502,6 +1554,7 @@
           target.error = target.unsupported
             ? "Schedules couldn't be read from this device. It may be a type this page doesn't support yet (some cameras and newer Tapo/Matter devices)."
             : err.message;
+          target.errorDetail = errorDetailLines(err);
         }).then(function () {
           target.loading = false;
           renderList();
@@ -1650,7 +1703,8 @@
         if (target.loading && !target.rules) {
           html += '<p class="loading-line"><span class="spinner"></span> Reading schedules…</p>';
         } else if (target.error) {
-          html += '<p class="error-note">' + esc(target.error) + "</p>";
+          html += '<div class="error-note">' + esc(target.error) +
+                  detailsHtml(target.errorDetail) + "</div>";
           if (isOnline(target.device)) {
             html += '<div class="target-foot"><button class="btn btn-small" data-action="retry" data-target="' + esc(target.key) + '">Try again</button></div>';
           }
@@ -1673,9 +1727,8 @@
             html += '<ul class="rules">' + visibleRules.map(function (r) { return ruleHtml(target, r); }).join("") + "</ul>";
           }
           if (generatedCount) {
-            html += '<p class="smart-managed-note">' + generatedCount + " smart-schedule " +
-                    (generatedCount === 1 ? "time" : "times") + " on this " + (isOutlet ? "outlet" : "device") +
-                    " — managed above.</p>";
+            html += '<p class="smart-managed-note">Smart-schedule times on this ' +
+                    (isOutlet ? "outlet" : "device") + " are managed above.</p>";
           }
           html += '<div class="target-foot">';
           html += '<button class="btn btn-small btn-primary" data-action="add" data-target="' + esc(target.key) + '">+ Add schedule</button>';
@@ -1762,7 +1815,8 @@
         return passthrough(target.device, inner).then(function (resp) {
           var err = innerErr(resp, ns, cmd);
           if (err !== 0) {
-            throw ApiError("The device refused that change (error " + err + "). It may not support this kind of schedule.", err);
+            throw ApiError("The device refused that change. It may not support this kind of schedule.", err,
+              "Device error code: " + err + ".");
           }
           return resp;
         });
@@ -1997,10 +2051,7 @@
         mutate(target, sendRuleCommand(target, cmd, rule),
                form.original ? "Schedule saved." : "Schedule added to " + target.label + ".")
           .then(function () { closeForm(); })
-          .catch(function (err) {
-            errEl.textContent = err.message;
-            errEl.hidden = false;
-          })
+          .catch(function (err) { setFormError(errEl, err); })
           .then(function () {
             btn.disabled = false;
             btn.textContent = form.original ? "Save changes" : "Add schedule";
@@ -2052,11 +2103,7 @@
                         "Copied to " + target.label + ".");
         }).then(function () {
           closeCopy();
-        }).catch(function (err) {
-          var e = $("copy-error");
-          e.textContent = err.message;
-          e.hidden = false;
-        }).then(function () {
+        }).catch(function (err) { setFormError($("copy-error"), err); }).then(function () {
           btn.disabled = false;
           btn.textContent = "Copy schedule";
         });
@@ -2200,7 +2247,7 @@
         // messages live until the user does something else.
         $("smart-location-line").textContent = loc
           ? (loc.label ? "Sun times for " + loc.label
-                       : "Location " + loc.lat.toFixed(2) + ", " + loc.lon.toFixed(2))
+                       : "Sun times for your saved location")
           : "Location not set — needed for sunrise and sunset.";
         var changeBtn = $("smart-change-btn");
         changeBtn.textContent = state.locationEditorOpen ? "Done" : (loc ? "Change" : "Set location");
@@ -2276,7 +2323,10 @@
         html += "</ul>";
         listEl.innerHTML = html;
       }
-      function setSmartStatus(msg) { $("smart-status").textContent = msg || ""; }
+      // Plain summary up front; technical detail under "Details".
+      function setSmartStatus(msg, detailLines) {
+        $("smart-status").innerHTML = msg ? esc(msg) + detailsHtml(detailLines) : "";
+      }
 
       /* ---------------- smart schedules: location ----------------
          The location status box is persistent: nothing auto-dismisses it
@@ -2300,10 +2350,15 @@
         var title = loc.label ? "Sun times for " + esc(loc.label) + "."
           : loc.source === "manual" ? "Location saved."
           : "Got your location.";
+        var detail = [
+          "Coordinates: " + loc.lat.toFixed(4) + ", " + loc.lon.toFixed(4) + ".",
+          loc.accuracy ? "Location accuracy: about ±" + Math.round(loc.accuracy) + " m." : null,
+          "How it was set: " + (loc.source === "search" ? "searched place."
+            : loc.source === "manual" ? "typed coordinates." : "this device's location.")
+        ];
         return '<p><span class="loc-status-title">' + title + "</span> " +
-          loc.lat.toFixed(4) + ", " + loc.lon.toFixed(4) +
-          (loc.accuracy ? " (±" + Math.round(loc.accuracy) + " m)" : "") +
-          " — saved on this device. Tap Refresh to write new times.</p>";
+          "Saved on this device. Tap Refresh to write new times.</p>" +
+          detailsHtml(detail);
       }
       function saveLocation(loc) {
         state.smart.location = loc;
@@ -2558,14 +2613,13 @@
               }).catch(function (err) {
                 if (err.code === -20651 || err.code === -20655) throw err;
                 p.error = err.message;
+                p.errorDetails = errorDetailLines(err);
               });
             });
           });
           return prep.then(function () {
-            var doneOps = 0;
             function progress() {
-              btn.innerHTML = '<span class="spinner"></span> Refreshing… ' +
-                (doneOps ? "(" + doneOps + " done)" : "");
+              btn.innerHTML = '<span class="spinner"></span> Refreshing…';
             }
             progress();
             var affected = {};
@@ -2582,8 +2636,7 @@
                 var ops = Promise.resolve();
                 p.plan.deleteIds.forEach(function (id) {
                   ops = ops.then(function () {
-                    return sendRuleCommand(p.target, "delete_rule", { id: id })
-                      .then(function () { doneOps++; progress(); });
+                    return sendRuleCommand(p.target, "delete_rule", { id: id });
                   });
                 });
                 return ops.then(function () {
@@ -2592,8 +2645,7 @@
                   return writeSmartEntries(p.smart, p.plan.entries,
                     formatProbeOrder(remembered), {
                       addRule: function (rule) {
-                        return sendRuleCommand(p.target, "add_rule", rule)
-                          .then(function () { doneOps++; progress(); });
+                        return sendRuleCommand(p.target, "add_rule", rule);
                       },
                       cleanup: function () {
                         return cleanupSmartRules(p.target, p.smart.id);
@@ -2601,8 +2653,7 @@
                       onStatus: function (format, attemptIndex) {
                         if (attemptIndex > 0) {
                           setSmartStatus("“" + smartTargetLabel(p.smart) +
-                            "” refused that format (error -12). Trying: " +
-                            format.label + "…");
+                            "” didn't accept that way of writing the times. Trying another way…");
                         }
                       }
                     });
@@ -2624,8 +2675,11 @@
                   if (err.code === -20651 || err.code === -20655) throw err;
                   p.tried = err.tried || [];
                   p.error = err.message;
+                  p.errorDetails = errorDetailLines(err);
                   if (err.cleanupFailed) {
-                    p.error += " Some partly-written times may still be on the device — tap Refresh to replace them, or delete the KS- times in its schedule list.";
+                    p.error += " Some partly-written times may still be on the device — tap Refresh to replace them.";
+                    p.errorDetails.push("To remove them by hand instead, delete the times named “KS-" +
+                      p.smart.id + "” in the device's schedule list below.");
                   } else if (err.nothingLeft) {
                     p.error += " Nothing was left written for it — tap Refresh to try again.";
                   }
@@ -2653,35 +2707,57 @@
               });
               return reread.then(function () {
                 renderList();
-                // Say plainly which format each device accepted, so it
-                // can be relayed if anything still looks wrong.
-                var formatNotes = [], seenFormat = {};
+                // The status line stays plain; counts, format names, and
+                // error codes go under "Details", labeled so they can be
+                // relayed exactly if anything still looks wrong.
+                var detailLines = [], seenFormat = {};
                 plans.forEach(function (p) {
-                  if (!p.format) return;
-                  var key = p.target.key + "|" + p.format.id;
-                  if (seenFormat[key]) return;
-                  seenFormat[key] = true;
-                  formatNotes.push("“" + smartTargetLabel(p.smart) + "” accepted: " +
-                    p.format.label + " (format “" + p.format.id + "”)" +
-                    (p.tried.length > 1
-                      ? ", after trying " + p.tried.length + " formats" : ""));
+                  var who = "“" + (p.smart.name || smartLine(p.smart)) + "” on “" +
+                            smartTargetLabel(p.smart) + "”";
+                  if (p.written) {
+                    detailLines.push(who + ": " + p.written + " " +
+                      (p.written === 1 ? "time" : "times") + " written" +
+                      (p.smart.coverageThrough
+                        ? ", through " + fmtDateKey(p.smart.coverageThrough) : "") + ".");
+                  }
+                  if (p.format && p.target) {
+                    var key = p.target.key + "|" + p.format.id;
+                    if (!seenFormat[key]) {
+                      seenFormat[key] = true;
+                      detailLines.push("Format “" + smartTargetLabel(p.smart) +
+                        "” accepted: “" + p.format.id + "” — " + p.format.label + ".");
+                      detailLines.push(p.tried.length > 1
+                        ? "Formats tried for “" + smartTargetLabel(p.smart) + "”: " +
+                          p.tried.length + " (" + p.tried.join(", ") + ")."
+                        : "“" + smartTargetLabel(p.smart) +
+                          "” accepted the first format tried.");
+                    }
+                  }
+                  if (p.error) {
+                    (p.errorDetails || []).forEach(function (d) {
+                      detailLines.push(who + " — " + d);
+                    });
+                    if (p.tried && p.tried.length) {
+                      detailLines.push("Formats tried for “" + smartTargetLabel(p.smart) +
+                        "”: " + p.tried.length + " (" + p.tried.join(", ") + ").");
+                    }
+                  }
                 });
-                var formatText = formatNotes.length ? formatNotes.join(". ") + ". " : "";
                 if (errors.length) {
-                  setSmartStatus("Refreshed " + okCount + " of " + plans.length + ". " +
-                    formatText + "Problems: " +
+                  setSmartStatus("Refreshed " + okCount + " of " + plans.length + ". Problems: " +
                     errors.map(function (p) {
                       return "“" + (p.smart.name || smartLine(p.smart)) + "” — " + p.error;
-                    }).join(" "));
+                    }).join(" "), detailLines);
                   toast("Some smart schedules couldn't be refreshed.");
                 } else {
                   var written = plans.reduce(function (n, p) { return n + (p.written || 0); }, 0);
                   if (!written) {
-                    setSmartStatus("Done — no times to write (smart schedules are paused).");
+                    setSmartStatus("Done — nothing to send right now (smart schedules are paused).");
                   } else {
-                    setSmartStatus("Done — " + written + " " + (written === 1 ? "time" : "times") +
-                      " written, through " + fmtDateKey(state.smart.coverageThrough) +
-                      ". " + formatText + "Refresh again in about a week.");
+                    setSmartStatus("Done — set" +
+                      (state.smart.coverageThrough
+                        ? " through " + fmtDateKey(state.smart.coverageThrough) : "") +
+                      ". Refresh again in about a week.", detailLines);
                   }
                   toast("Smart schedules refreshed.");
                 }
@@ -2690,7 +2766,7 @@
           });
         }).catch(function (err) {
           if (err.code === -20651 || err.code === -20655) { sessionExpired(); return; }
-          setSmartStatus(err.message);
+          setSmartStatus(err.message, errorDetailLines(err));
           // The persistent location status box already explains what to
           // do next; bring it into view rather than flashing anything.
           if (!state.smart.location) {
@@ -3003,7 +3079,8 @@
           inner[ns] = { set_overall_enable: { enable: enable } };
           mutate(target, passthrough(target.device, inner).then(function (resp) {
             var err = innerErr(resp, ns, "set_overall_enable");
-            if (err !== 0) throw ApiError("The device refused that change (error " + err + ").", err);
+            if (err !== 0) throw ApiError("The device refused that change.", err,
+              "Device error code: " + err + ".");
           }), enable ? "Schedules resumed." : "All schedules paused.").catch(function () {});
         }
       });
@@ -3316,8 +3393,9 @@
           var result = checkCloud(data);
           // Login can report failure inside result even with error_code 0.
           var innerCode = result.errorCode != null ? Number(result.errorCode) : 0;
-          if (innerCode) throw ApiError(cloudErrorMessage(innerCode, result.errorMsg), innerCode);
-          if (!result.token) throw ApiError("TP-Link didn't return a sign-in token. Try again.", "no-token");
+          if (innerCode) throw cloudApiError(innerCode, result.errorMsg);
+          if (!result.token) throw ApiError("TP-Link didn't finish signing you in. Try again.", "no-token",
+            "TP-Link didn't return a sign-in token.");
           state.token = result.token;
           state.email = email;
           $("password").value = "";
@@ -3327,7 +3405,7 @@
         }).catch(function (err) {
           $("password").value = "";
           if (state.token && (err.code === -20651 || err.code === -20655)) { sessionExpired(); return; }
-          showLogin("<p>" + esc(err.message) + "</p>", true);
+          showLoginError(err);
         }).then(function () {
           btn.disabled = false;
           btn.textContent = "Sign in";
@@ -3349,17 +3427,14 @@
               if (err.code === -20651 || err.code === -20655) {
                 sessionExpired();
               } else {
-                showLogin(
-                  "<p>" + esc(err.message) + "</p>" +
-                  '<p><button class="btn btn-small" type="button" id="retry-saved">Try my saved sign-in again</button></p>',
-                  true
-                );
+                showLoginError(err,
+                  '<p><button class="btn btn-small" type="button" id="retry-saved">Try my saved sign-in again</button></p>');
                 var retry = $("retry-saved");
                 if (retry) retry.addEventListener("click", function () {
                   showApp();
                   loadDevices().catch(function (e2) {
                     if (e2.code === -20651 || e2.code === -20655) sessionExpired();
-                    else showLogin("<p>" + esc(e2.message) + "</p>", true);
+                    else showLoginError(e2);
                   });
                 });
               }
