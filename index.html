@@ -370,6 +370,7 @@
       .smart-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
       .smart-managed-note { color: var(--ink-2); font-size: 0.9rem; padding: 10px 2px 2px; margin: 0; }
       .compare-help { color: var(--ink-2); font-size: 0.9rem; margin: 8px 2px 0; }
+      .seg-grid { display: grid; grid-template-columns: 1fr 1fr; }
     </style>
   </head>
   <body>
@@ -453,6 +454,7 @@
             <summary>How it works</summary>
             <p>Each day, the earlier or later of the two times wins: “later of 30 min before sunset and 9:00 PM” never comes on before 9:00, but follows a late summer sunset. The morning version works the other way — off at the earlier of 30 min after sunrise and 7:00 AM.</p>
             <p>Kasa devices can't do this comparison themselves, so Refresh works out the next 14 days here and writes them to the device as one-time times. They keep running with this page closed; come back about once a week and Refresh again as the sun times shift.</p>
+            <p>You can also add a follow-up action — for example off at 11:00 PM, at sunrise, or a few hours after the start. Refresh writes that too, even when it falls after midnight.</p>
             <p>Your location and these definitions stay on this device and browser, under your account email — only the resulting times go to your devices. Times use this browser's time zone, so refresh from your home time zone.</p>
           </details>
 
@@ -671,6 +673,54 @@
         </div>
         <p class="compare-help" id="smart-compare-help"></p>
 
+        <div class="switch-row">
+          <div class="s-text">
+            <div class="s-title">Add a follow-up action</div>
+            <div class="s-sub">For example: on in the evening, then off at 11:00 PM — in one smart schedule.</div>
+          </div>
+          <button class="switch" id="smart-end-toggle" type="button" role="switch" aria-checked="false" aria-label="Add a follow-up action"></button>
+        </div>
+
+        <div id="smart-end-fields" hidden>
+          <span class="seg-label" id="lbl-smart-end-action">Then…</span>
+          <div class="seg" id="seg-smart-end-action" role="group" aria-labelledby="lbl-smart-end-action">
+            <button type="button" data-val="1">Turn on</button>
+            <button type="button" data-val="0">Turn off</button>
+          </div>
+          <span class="seg-label" id="lbl-smart-end-when">At…</span>
+          <div class="seg seg-grid" id="seg-smart-end-when" role="group" aria-labelledby="lbl-smart-end-when">
+            <button type="button" data-val="clock">Clock time</button>
+            <button type="button" data-val="after">After start</button>
+            <button type="button" data-val="1">Sunrise</button>
+            <button type="button" data-val="2">Sunset</button>
+          </div>
+          <div class="field" id="smart-end-time-field" style="margin-top:14px;">
+            <label for="smart-end-time">Time</label>
+            <input id="smart-end-time" type="time" value="23:00" />
+          </div>
+          <div id="smart-end-offset-field" hidden>
+            <span class="seg-label">How far from <span class="smart-end-sun-word">sunrise</span>?</span>
+            <div class="offset-row">
+              <div class="mins"><input id="smart-end-offset-mins" type="number" min="0" max="359" step="1" value="0" inputmode="numeric" aria-label="Follow-up offset minutes" /></div>
+              <div class="seg" id="seg-smart-end-offset-dir" role="group" aria-label="Before or after">
+                <button type="button" data-val="-1">min before</button>
+                <button type="button" data-val="1">min after</button>
+              </div>
+            </div>
+          </div>
+          <div id="smart-end-after-field" hidden>
+            <span class="seg-label">How long after it starts?</span>
+            <div class="offset-row">
+              <div class="mins"><input id="smart-end-after-amount" type="number" min="0" step="any" value="2" inputmode="decimal" aria-label="Follow-up delay amount" /></div>
+              <div class="seg" id="seg-smart-end-after-unit" role="group" aria-label="Minutes or hours later">
+                <button type="button" data-val="min">minutes later</button>
+                <button type="button" data-val="hour">hours later</button>
+              </div>
+            </div>
+            <p class="offset-help">Counts from each day's actual start time, so it shifts as the sun times shift.</p>
+          </div>
+        </div>
+
         <div class="field" style="margin-top:18px;">
           <label for="smart-repeat-select">Repeat</label>
           <select id="smart-repeat-select">
@@ -852,7 +902,12 @@
            sunEvent (1 sunrise / 2 sunset), offset (signed minutes from the sun
            event), compare ("later" | "earlier"), fixedMins (minutes past
            midnight), days [Sun..Sat of 0/1], enabled, name, dirty,
-           lastRefreshedAt, coverageThrough } */
+           lastRefreshedAt, coverageThrough,
+           end (optional follow-up, null/absent on older schedules):
+             { action (1 on / 0 off),
+               kind ("clock" | "sun" | "after"),
+               fixedMins (clock), sunEvent + offset (sun, signed minutes),
+               afterMins (minutes after the smart trigger) } } */
       // smart-logic:start
       function sunTimesForDay(day, lat, lon) {
         // Standard NOAA/SunCalc solar position math. Returns the sunrise and
@@ -896,9 +951,59 @@
         return order.filter(function (i) { return days[i]; })
                     .map(function (i) { return DAY_SHORT[i]; }).join(" · ");
       }
+      function smartDurationText(mins) {
+        mins = Math.round(mins || 0);
+        var h = Math.floor(mins / 60), m = mins % 60;
+        if (h && m) return h + (h === 1 ? " hour " : " hours ") + m + (m === 1 ? " minute" : " minutes");
+        if (h) return h + (h === 1 ? " hour" : " hours");
+        return m + (m === 1 ? " minute" : " minutes");
+      }
+      function smartEndPart(end) {
+        if (end.kind === "after") return smartDurationText(end.afterMins) + " later";
+        if (end.kind === "sun") {
+          var word = end.sunEvent === 1 ? "sunrise" : "sunset";
+          if (!end.offset) return "at " + word;
+          return Math.abs(end.offset) + " min " + (end.offset < 0 ? "before " : "after ") + word;
+        }
+        return "at " + fmtClock(end.fixedMins);
+      }
       function smartLine(smart) {
-        return (smart.action === 1 ? "On" : "Off") + " at the " + smart.compare + " of " +
+        var line = (smart.action === 1 ? "On" : "Off") + " at the " + smart.compare + " of " +
                smartSunPart(smart) + " and " + fmtClock(smart.fixedMins);
+        if (smart.end) {
+          line += ", then " + (smart.end.action === 1 ? "on " : "off ") + smartEndPart(smart.end);
+        }
+        return line;
+      }
+      // When the follow-up fires, given the day's actual start trigger.
+      // Clock and sun follow-ups mean the first such time after the start,
+      // so "off at 1:00 AM" after a 9:00 PM start lands the next morning,
+      // and "off at sunrise" after an evening start is tomorrow's sunrise.
+      function computeSmartEnd(smart, start, lat, lon) {
+        var end = smart.end;
+        if (!end || !start) return null;
+        if (end.kind === "after") {
+          if (!(end.afterMins > 0)) return null;
+          return new Date(start.getTime() + Math.round(end.afterMins) * 60000);
+        }
+        if (end.kind === "sun") {
+          for (var i = 0; i < 3; i++) {
+            var day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+            var times = sunTimesForDay(day, lat, lon);
+            var event = end.sunEvent === 1 ? times.sunrise : times.sunset;
+            if (!event) continue;
+            var candidate = new Date(Math.round((event.getTime() + (end.offset || 0) * 60000) / 60000) * 60000);
+            if (candidate > start) return candidate;
+          }
+          return null;
+        }
+        var clock = new Date(start.getFullYear(), start.getMonth(), start.getDate(),
+                             Math.floor(end.fixedMins / 60), end.fixedMins % 60);
+        if (clock <= start) {
+          clock = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1,
+                           Math.floor(end.fixedMins / 60), end.fixedMins % 60);
+        }
+        return clock;
       }
       function computeSmartTrigger(smart, day, lat, lon) {
         var times = sunTimesForDay(day, lat, lon);
@@ -910,12 +1015,14 @@
         var fixed = new Date(day.getFullYear(), day.getMonth(), day.getDate(),
                              Math.floor(smart.fixedMins / 60), smart.fixedMins % 60);
         var sunWins = smart.compare === "later" ? sunTrigger >= fixed : sunTrigger <= fixed;
+        var trigger = sunWins ? sunTrigger : fixed;
         return {
-          trigger: sunWins ? sunTrigger : fixed,
+          trigger: trigger,
           bound: sunWins ? "sun" : "fixed",
           sunEventTime: event,
           sunTrigger: sunTrigger,
-          fixed: fixed
+          fixed: fixed,
+          endTrigger: smart.end ? computeSmartEnd(smart, trigger, lat, lon) : null
         };
       }
       function nextSmartTriggers(smart, loc, now, count) {
@@ -951,33 +1058,56 @@
         }).map(function (r) { return r.id; });
         var addRules = [], triggers = [];
         var throughDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysAhead - 1);
+        // Match the one-time rule shape the rest of this page sends:
+        // repeat 0 with a specific date; wday all-ones. When pairedEnd is
+        // given it rides in the same rule as its end action (etime_opt 0);
+        // a follow-up on a later calendar day can't, so it is written as
+        // its own one-time rule — same KS- marker name either way, so the
+        // next refresh deletes and replaces both.
+        function oneTimeRule(action, when, pairedEnd) {
+          return {
+            name: generatedRuleName(smart),
+            sact: action,
+            stime_opt: 0,
+            smin: when.getHours() * 60 + when.getMinutes(),
+            repeat: 0,
+            wday: [1, 1, 1, 1, 1, 1, 1],
+            enable: 1,
+            etime_opt: pairedEnd ? 0 : -1,
+            emin: pairedEnd ? pairedEnd.when.getHours() * 60 + pairedEnd.when.getMinutes() : 0,
+            eact: pairedEnd ? pairedEnd.action : -1,
+            year: when.getFullYear(),
+            month: when.getMonth() + 1,
+            day: when.getDate(),
+            force: 1
+          };
+        }
         if (smart.enabled && loc) {
           for (var i = 0; i < daysAhead; i++) {
             var day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
             if (!smart.days[day.getDay()]) continue;
             var t = computeSmartTrigger(smart, day, loc.lat, loc.lon);
             if (!t) continue;
-            // Skip times already past (or too close for the device to catch).
-            if (t.trigger.getTime() <= now.getTime() + 30000) continue;
-            // Match the one-time rule shape the rest of this page sends:
-            // repeat 0 with a specific date; wday all-ones.
-            var wday = [1, 1, 1, 1, 1, 1, 1];
-            addRules.push({
-              name: generatedRuleName(smart),
-              sact: smart.action,
-              stime_opt: 0,
-              smin: t.trigger.getHours() * 60 + t.trigger.getMinutes(),
-              repeat: 0,
-              wday: wday,
-              enable: 1,
-              etime_opt: -1,
-              emin: 0,
-              eact: -1,
-              year: day.getFullYear(),
-              month: day.getMonth() + 1,
-              day: day.getDate(),
-              force: 1
-            });
+            var endWhen = (smart.end && t.endTrigger && t.endTrigger > t.trigger)
+              ? t.endTrigger : null;
+            // Skip starts already past (or too close for the device to
+            // catch) — but if tonight's follow-up is still ahead, keep it:
+            // refreshing after the lights came on must not delete the
+            // off time that was already on the device.
+            if (t.trigger.getTime() <= now.getTime() + 30000) {
+              if (endWhen && endWhen.getTime() > now.getTime() + 30000) {
+                addRules.push(oneTimeRule(smart.end.action, endWhen, null));
+                triggers.push(t);
+              }
+              continue;
+            }
+            if (endWhen && localDateKey(endWhen) === localDateKey(t.trigger)) {
+              addRules.push(oneTimeRule(smart.action, t.trigger,
+                                        { action: smart.end.action, when: endWhen }));
+            } else {
+              addRules.push(oneTimeRule(smart.action, t.trigger, null));
+              if (endWhen) addRules.push(oneTimeRule(smart.end.action, endWhen, null));
+            }
             triggers.push(t);
           }
         }
@@ -1833,6 +1963,16 @@
         return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
           .toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
       }
+      // ", then off 11:00 PM" — with the day named when the follow-up
+      // falls on a different day than the start ("then off Tomorrow 1:00 AM").
+      function endPreviewText(smart, t, now) {
+        if (!smart.end || !t.endTrigger) return "";
+        var when = fmtClock(t.endTrigger.getHours() * 60 + t.endTrigger.getMinutes());
+        if (localDateKey(t.endTrigger) !== localDateKey(t.trigger)) {
+          when = fmtDayLabel(t.endTrigger, now) + " " + when;
+        }
+        return ", then " + (smart.end.action === 1 ? "on " : "off ") + when;
+      }
       function previewListHtml(smart, now) {
         var loc = state.smart.location;
         if (!loc) return "";
@@ -1842,7 +1982,7 @@
           var which = t.bound === "sun" ? smartSunPart(smart) : "fixed time";
           return "<li>" + esc(fmtDayLabel(t.trigger, now)) + " · <strong>" +
                  esc(fmtClock(t.trigger.getHours() * 60 + t.trigger.getMinutes())) +
-                 "</strong> (" + esc(which) + ")</li>";
+                 "</strong> (" + esc(which) + ")" + esc(endPreviewText(smart, t, now)) + "</li>";
         }).join("");
       }
       function renderSmart() {
@@ -1946,7 +2086,7 @@
                     (state.openPreviews[s.id] ? " open" : "") + ">" +
                     "<summary>Next: " + esc(fmtDayLabel(next.trigger, now)) + " <strong>" +
                     esc(fmtClock(next.trigger.getHours() * 60 + next.trigger.getMinutes())) +
-                    "</strong> (" + esc(which) + ")</summary>" +
+                    "</strong> (" + esc(which) + ")" + esc(endPreviewText(s, next, now)) + "</summary>" +
                     '<ul class="preview-grid">' + previewListHtml(s, now) + "</ul></details>";
           } else if (!loc) {
             html += '<div class="s-sub">Set a location above to preview times.</div>';
@@ -2333,7 +2473,12 @@
         offsetDir: -1,
         compare: "later",
         days: [1, 1, 1, 1, 1, 1, 1],
-        enabled: true
+        enabled: true,
+        endOn: false,
+        endAction: 0,
+        endWhen: "clock",   // "clock" | "after" | 1 sunrise | 2 sunset
+        endOffsetDir: 1,
+        endAfterUnit: "hour"
       };
       function buildSmartDaysRow() {
         var order = [1, 2, 3, 4, 5, 6, 0];
@@ -2353,12 +2498,29 @@
           fixedMins: timeToMins($("smart-fixed-time").value),
           days: smartForm.days.slice(),
           enabled: smartForm.enabled,
-          name: $("smart-name").value.trim()
+          name: $("smart-name").value.trim(),
+          end: smartForm.endOn ? {
+            action: smartForm.endAction,
+            kind: smartForm.endWhen === "clock" ? "clock"
+                : smartForm.endWhen === "after" ? "after" : "sun",
+            fixedMins: timeToMins($("smart-end-time").value),
+            sunEvent: (smartForm.endWhen === 1 || smartForm.endWhen === 2) ? smartForm.endWhen : 1,
+            offset: smartForm.endOffsetDir * clampOffset($("smart-end-offset-mins").value),
+            afterMins: Math.round((Number($("smart-end-after-amount").value) || 0) *
+                                  (smartForm.endAfterUnit === "hour" ? 60 : 1))
+          } : null
         };
       }
       function syncSmartForm() {
         var word = smartForm.sunEvent === 1 ? "sunrise" : "sunset";
         Array.prototype.forEach.call(document.querySelectorAll(".smart-sun-word"), function (el) { el.textContent = word; });
+        var endWord = smartForm.endWhen === 2 ? "sunset" : "sunrise";
+        Array.prototype.forEach.call(document.querySelectorAll(".smart-end-sun-word"), function (el) { el.textContent = endWord; });
+        $("smart-end-toggle").setAttribute("aria-checked", String(smartForm.endOn));
+        $("smart-end-fields").hidden = !smartForm.endOn;
+        $("smart-end-time-field").hidden = smartForm.endWhen !== "clock";
+        $("smart-end-offset-field").hidden = !(smartForm.endWhen === 1 || smartForm.endWhen === 2);
+        $("smart-end-after-field").hidden = smartForm.endWhen !== "after";
         $("smart-enable-toggle").setAttribute("aria-checked", String(smartForm.enabled));
         var draft = smartDraft();
         var help = smartForm.compare === "later"
@@ -2405,6 +2567,26 @@
           $("smart-repeat-select").value = presetForDays(smartForm.days);
           smartForm.enabled = !!smart.enabled;
           $("smart-name").value = smart.name || "";
+          var end = smart.end || null;
+          smartForm.endOn = !!end;
+          smartForm.endAction = end ? end.action : (smart.action === 1 ? 0 : 1);
+          smartForm.endWhen = !end ? "clock"
+            : end.kind === "clock" ? "clock"
+            : end.kind === "after" ? "after"
+            : (end.sunEvent === 2 ? 2 : 1);
+          $("smart-end-time").value = minsToTime(end && end.fixedMins != null ? end.fixedMins : 1380);
+          $("smart-end-offset-mins").value = end ? Math.abs(end.offset || 0) : 0;
+          smartForm.endOffsetDir = end && end.offset < 0 ? -1 : 1;
+          if (end && end.afterMins > 0 && end.afterMins % 60 === 0) {
+            smartForm.endAfterUnit = "hour";
+            $("smart-end-after-amount").value = end.afterMins / 60;
+          } else if (end && end.afterMins > 0) {
+            smartForm.endAfterUnit = "min";
+            $("smart-end-after-amount").value = end.afterMins;
+          } else {
+            smartForm.endAfterUnit = "hour";
+            $("smart-end-after-amount").value = 2;
+          }
         } else {
           smartForm.action = 1;
           smartForm.sunEvent = 2;
@@ -2416,11 +2598,23 @@
           $("smart-repeat-select").value = "daily";
           smartForm.enabled = true;
           $("smart-name").value = "";
+          smartForm.endOn = false;
+          smartForm.endAction = 0;
+          smartForm.endWhen = "clock";
+          $("smart-end-time").value = "23:00";
+          $("smart-end-offset-mins").value = 0;
+          smartForm.endOffsetDir = 1;
+          smartForm.endAfterUnit = "hour";
+          $("smart-end-after-amount").value = 2;
         }
         setSeg("seg-smart-action", smartForm.action);
         setSeg("seg-smart-sun", smartForm.sunEvent);
         setSeg("seg-smart-offset-dir", smartForm.offsetDir);
         setSeg("seg-smart-compare", smartForm.compare);
+        setSeg("seg-smart-end-action", smartForm.endAction);
+        setSeg("seg-smart-end-when", smartForm.endWhen);
+        setSeg("seg-smart-end-offset-dir", smartForm.endOffsetDir);
+        setSeg("seg-smart-end-after-unit", smartForm.endAfterUnit);
         buildSmartDaysRow();
         syncSmartForm();
         $("smart-overlay").hidden = false;
@@ -2445,6 +2639,17 @@
         }
         if (!$("smart-fixed-time").value) {
           errEl.textContent = "Pick a fixed time to compare against.";
+          errEl.hidden = false;
+          return;
+        }
+        if (draft.end && draft.end.kind === "clock" && !$("smart-end-time").value) {
+          errEl.textContent = "Pick a time for the follow-up action.";
+          errEl.hidden = false;
+          return;
+        }
+        if (draft.end && draft.end.kind === "after" &&
+            !(draft.end.afterMins >= 1 && draft.end.afterMins <= 1440)) {
+          errEl.textContent = "The follow-up needs to be between 1 minute and 24 hours after the start.";
           errEl.hidden = false;
           return;
         }
@@ -2778,7 +2983,13 @@
           syncSmartForm();
         });
       }
-      smartSegWire("seg-smart-action", function (v) { smartForm.action = Number(v); });
+      smartSegWire("seg-smart-action", function (v) {
+        smartForm.action = Number(v);
+        if (!smartForm.endOn) {
+          smartForm.endAction = smartForm.action === 1 ? 0 : 1;
+          setSeg("seg-smart-end-action", smartForm.endAction);
+        }
+      });
       smartSegWire("seg-smart-sun", function (v) {
         smartForm.sunEvent = Number(v);
         // Sensible defaults when switching: mornings compare earlier, evenings later.
@@ -2796,6 +3007,20 @@
       });
       smartSegWire("seg-smart-offset-dir", function (v) { smartForm.offsetDir = Number(v); });
       smartSegWire("seg-smart-compare", function (v) { smartForm.compare = v; });
+      smartSegWire("seg-smart-end-action", function (v) { smartForm.endAction = Number(v); });
+      smartSegWire("seg-smart-end-when", function (v) {
+        smartForm.endWhen = (v === "clock" || v === "after") ? v : Number(v);
+      });
+      smartSegWire("seg-smart-end-offset-dir", function (v) { smartForm.endOffsetDir = Number(v); });
+      smartSegWire("seg-smart-end-after-unit", function (v) { smartForm.endAfterUnit = v; });
+      $("smart-end-toggle").addEventListener("click", function () {
+        smartForm.endOn = !smartForm.endOn;
+        if (smartForm.endOn) {
+          smartForm.endAction = smartForm.action === 1 ? 0 : 1;
+          setSeg("seg-smart-end-action", smartForm.endAction);
+        }
+        syncSmartForm();
+      });
       $("smart-days-row").addEventListener("click", function (ev) {
         var b = ev.target.closest("button[data-day]");
         if (!b) return;
@@ -2813,7 +3038,8 @@
         buildSmartDaysRow();
         syncSmartForm();
       });
-      ["smart-fixed-time", "smart-offset-mins", "smart-name"].forEach(function (id) {
+      ["smart-fixed-time", "smart-offset-mins", "smart-name",
+       "smart-end-time", "smart-end-offset-mins", "smart-end-after-amount"].forEach(function (id) {
         $(id).addEventListener("input", syncSmartForm);
         $(id).addEventListener("change", syncSmartForm);
       });
